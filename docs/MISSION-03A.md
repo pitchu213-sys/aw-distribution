@@ -4,7 +4,7 @@ Périmètre : AW Distribution uniquement, base dédiée de développement. Le pr
 
 ## Livraison
 
-- Produits : code unique, marque, désignation, catégorie, volume en ml, bouteilles/carton, cartons/palette facultatifs, prix indicatif de vente par pack facultatif en millimes entiers.
+- Produits : code unique, marque, désignation, catégorie, volume en ml, bouteilles/carton, cartons/palette facultatifs, prix indicatif de vente par pack initialement facultatif en millimes entiers (corrigé : par bouteille, voir ci-dessous).
 - Fournisseurs : code unique, nom, téléphone/adresse facultatifs.
 - Page `/connexion` : onglets produits et fournisseurs pour l’administrateur, recherche, création, modification, archivage et restauration; FR/AR. Modification conditionnée à la version pour éviter l’écrasement silencieux.
 - RLS et privilèges explicites : administrateur actif seulement, colonnes d’écriture limitées, suppression interdite. Audit privé de la modification avec acteur et anciennes/nouvelles valeurs. Chauffeurs, anonymes et comptes désactivés exclus du catalogue à cette étape.
@@ -34,3 +34,12 @@ Ouvrir le déploiement de test, se connecter à `/connexion` en administrateur; 
 ## Suite
 
 Mission 03-B : achat manuel en brouillon puis validation atomique et attribution de lots au coût d’achat original exact (jamais une moyenne ni le dernier prix). Le scan OCR sera une aide à la saisie avec validation humaine. FIFO, stock, ventes, documents et fiscalité restent à traiter selon le plan.
+
+## Correction après validation utilisateur : prix à la bouteille
+
+- Vente par packs entiers exclusivement. Quantité facturée = packs × bouteilles/pack. Prix unitaire de facture = prix par bouteille. Le montant se calcule exactement en millimes entiers; aucun prix du pack indépendant.
+- Migration `20261221192226_aw_bottle_unit_pricing.sql` appliquée sur AW dédié. Ancienne colonne conservée en lecture seule; aucune conversion automatique, y compris pour un ancien montant non divisible exactement. Les anciennes valeurs ne sont pas utilisables pour la vente. Un produit existait : toutes ses valeurs d’origine et ses deux écritures d’audit sont intactes, nouveau prix à confirmer dans la fiche.
+- Le formulaire réel affiche le prix par bouteille et le prix calculé du pack. La démo web et Android utilisent également la règle bouteille/pack; les prix de démonstration synthétiques ont été adaptés.
+- Tests partagés (5), typechecks, build web, SQL local et SQL distant réussis. L’accès reste réservé à l’administrateur; l’écriture de l’ancien champ a été refusée par le test. Aucune donnée commerciale injectée, aucun changement de compte. Recette HTTP réelle et déploiement à confirmer.
+- Préparer achats et lots ensuite; ne pas transformer ou arrondir un coût d’achat fournisseur pour le faire correspondre au tarif de vente.
+- Navigateur mobile avec réponses API simulées : saisie à 0,700 DT/bouteille, pack calculé à 4,200 DT, modification, affichage liste, ancien prix à confirmer sans pré-remplissage puis confirmation manuelle (ancien montant conservé), régression rôles/connexion/RTL : réussi.

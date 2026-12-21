@@ -21,7 +21,7 @@ Base d’identité et RLS appliquées et vérifiées sur le projet de développe
 
 ## État Mission 03-A
 
-Catalogue produits/fournisseurs avec écritures réelles réservées à l’administrateur, contraintes, audit privé et tests RLS locaux et distants réussis. Interface FR/AR testée avec un serveur simulé; recette HTTP réelle du catalogue à faire. Voir [Mission 03-A](MISSION-03A.md). Mission 03-B : achats manuels, brouillon puis validation atomique avec lots et coût d’achat original par lot; aucune moyenne ni dernier prix. Scan/OCR à traiter ensuite.
+Catalogue produits/fournisseurs avec écritures réelles réservées à l’administrateur, contraintes, audit privé et tests RLS locaux et distants réussis. Interface FR/AR testée avec un serveur simulé; recette HTTP réelle du catalogue à faire. Voir [Mission 03-A](MISSION-03A.md). Correction confirmée : vente en packs complets, facture en bouteilles avec prix par bouteille; ancien champ prix/pack conservé en lecture seule. Mission 03-B : achats manuels, brouillon puis validation atomique avec lots et coût d’achat original par lot; aucune moyenne ni dernier prix. Scan/OCR à traiter ensuite.
 
 ## Mission 02 : instructions pour Codex
 

@@ -9,6 +9,8 @@ Mission 02-A applied these versioned migrations to the newly created AW Distribu
 
 3. `20261221190305_aw_catalogue_foundation.sql`: products, suppliers, integer-millime indicative selling prices, admin-only column grants/RLS, optimistic version and private catalogue audit. No purchase, stock or financial transactions.
 
+4. `20261221192226_aw_bottle_unit_pricing.sql`: canonical selling price per bottle, former pack input retained read-only (not converted or used in sales), unchanged RLS and audit.
+
 The live migration history and filenames match. The real project identifier and secrets are deliberately not committed. Do not reapply these scripts to an already migrated project or reset a remote database.
 
 ## Verification
@@ -18,3 +20,5 @@ The live migration history and filenames match. The real project identifier and 
 As of Mission 02-B, three manually created test Auth accounts have been provisioned with one administrator and two distinct driver assignments. The separate web identity-test route uses these accounts; the dashboard and Android sales/stock demos are still fictitious. Actual identifiers and passwords are not committed. Keep the Data API enabled, automatic access grants disabled, RLS enabled and `aw_private` out of exposed schemas. Do not put service-role/secret keys in public environment variables or Git.
 
 Mission 03-A: `tests/catalogue_rls.sql` validates catalogue permissions, constraints, versions and audit in a rollback-only transaction. Both local and dedicated remote SQL tests passed. No products, suppliers or audit fixtures remained after verification. The private audit table deliberately has RLS enabled without a public access policy. Real catalogue HTTP operations still require acceptance testing. See [Mission 03-A](../docs/MISSION-03A.md).
+
+Catalogue correction: a previously entered product was preserved with identical original row fields, its new bottle price remains unset until the administrator confirms it. New clients write only `sale_price_bottle_millimes`; legacy clients cannot write the old price. Refresh the web app after deployment.

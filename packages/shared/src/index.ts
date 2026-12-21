@@ -2,7 +2,7 @@ export type Language = "fr" | "ar";
 export type Role = "admin" | "driver";
 export type Unit = "bottle" | "pack" | "pallet";
 export type Millimes = number;
-export type Product = {id:string; brand:string; name:string; sizeMl:number; bottlesPerPack:number; packsPerPallet:number; salePricePack:Millimes; depotPacks:number; truck1Packs:number; truck2Packs:number; reorderPacks:number};
+export type Product = {id:string; brand:string; name:string; sizeMl:number; bottlesPerPack:number; packsPerPallet:number; salePriceBottle:Millimes; depotPacks:number; truck1Packs:number; truck2Packs:number; reorderPacks:number};
 export type Customer = {id:string; name:string; area:string; debt:Millimes; defaultTruck:1|2; policy:"free"|"warn"|"block"};
 export type Sale = {id:string; customer:string; truck:1|2; date:string; total:Millimes; paid:Millimes; status:"paid"|"partial"|"credit"};
 export type Truck = {id:1|2; name:string; driver:string; stockPacks:number; sales:Millimes; received:Millimes; status:"open"|"closed"|"pending"};
@@ -18,6 +18,13 @@ export function lineTotal(qty:number, price:Millimes):Millimes {
   if (!Number.isSafeInteger(qty) || qty <= 0 || !Number.isSafeInteger(price) || price < 0) throw new RangeError("Invalid quantity or price");
   const value=qty*price; if (!Number.isSafeInteger(value)) throw new RangeError("Amount out of range"); return value;
 }
+// Pack-only sale: invoice quantity and unit price are expressed per bottle.
+export function packSaleLine(packs:number,bottlesPerPack:number,pricePerBottle:Millimes){
+  if(!Number.isSafeInteger(packs)||packs<=0||!Number.isSafeInteger(bottlesPerPack)||bottlesPerPack<=0||!Number.isSafeInteger(pricePerBottle)||pricePerBottle<=0) throw new RangeError("Invalid pack sale");
+  const quantity=packs*bottlesPerPack;
+  if(!Number.isSafeInteger(quantity)) throw new RangeError("Quantity out of range");
+  return {quantity,pricePerBottle,amount:lineTotal(quantity,pricePerBottle)};
+}
 export function toBaseQuantity(count:number, unit:Unit, product:Pick<Product,"bottlesPerPack"|"packsPerPallet">):number {
   if (!Number.isSafeInteger(count) || count<0 || !Number.isSafeInteger(product.bottlesPerPack) || product.bottlesPerPack<=0 || !Number.isSafeInteger(product.packsPerPallet) || product.packsPerPallet<=0) throw new RangeError("Invalid quantity or unit conversion");
   const factor=unit==="bottle"?1:unit==="pack"?product.bottlesPerPack:unit==="pallet"?product.bottlesPerPack*product.packsPerPallet:0;
@@ -26,10 +33,10 @@ export function toBaseQuantity(count:number, unit:Unit, product:Pick<Product,"bo
 }
 // Synthetic demo data only. No client records or tax assumptions.
 export const products: Product[] = [
-  {id:"p1",brand:"Marwa",name:"Eau minérale 1,5 L",sizeMl:1500,bottlesPerPack:6,packsPerPallet:84,salePricePack:4200,depotPacks:480,truck1Packs:62,truck2Packs:48,reorderPacks:75},
-  {id:"p2",brand:"Meliti",name:"Eau minérale 1,5 L",sizeMl:1500,bottlesPerPack:6,packsPerPallet:84,salePricePack:4100,depotPacks:210,truck1Packs:44,truck2Packs:30,reorderPacks:75},
-  {id:"p3",brand:"Tijen",name:"Eau minérale 0,5 L",sizeMl:500,bottlesPerPack:12,packsPerPallet:60,salePricePack:4800,depotPacks:56,truck1Packs:24,truck2Packs:40,reorderPacks:60},
-  {id:"p4",brand:"Jannet",name:"Eau minérale 1,5 L",sizeMl:1500,bottlesPerPack:6,packsPerPallet:84,salePricePack:4000,depotPacks:315,truck1Packs:70,truck2Packs:36,reorderPacks:75}
+  {id:"p1",brand:"Marwa",name:"Eau minérale 1,5 L",sizeMl:1500,bottlesPerPack:6,packsPerPallet:84,salePriceBottle:700,depotPacks:480,truck1Packs:62,truck2Packs:48,reorderPacks:75},
+  {id:"p2",brand:"Meliti",name:"Eau minérale 1,5 L",sizeMl:1500,bottlesPerPack:6,packsPerPallet:84,salePriceBottle:683,depotPacks:210,truck1Packs:44,truck2Packs:30,reorderPacks:75},
+  {id:"p3",brand:"Tijen",name:"Eau minérale 0,5 L",sizeMl:500,bottlesPerPack:12,packsPerPallet:60,salePriceBottle:400,depotPacks:56,truck1Packs:24,truck2Packs:40,reorderPacks:60},
+  {id:"p4",brand:"Jannet",name:"Eau minérale 1,5 L",sizeMl:1500,bottlesPerPack:6,packsPerPallet:84,salePriceBottle:667,depotPacks:315,truck1Packs:70,truck2Packs:36,reorderPacks:75}
 ];
 export const customers:Customer[]=[
   {id:"c1",name:"Épicerie Démo",area:"Zone Est",debt:350000,defaultTruck:1,policy:"warn"},

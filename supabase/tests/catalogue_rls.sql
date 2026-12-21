@@ -13,13 +13,19 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','4a000000-0000-4000-8000-000000000001',true);
 select set_config('request.jwt.claims','{"sub":"4a000000-0000-4000-8000-000000000001","role":"authenticated","is_anonymous":false}',true);
 
-insert into public.products(code,brand,name,category,size_ml,bottles_per_pack,packs_per_pallet,sale_price_pack_millimes)
-values ('TEST-CAT-P01','Test','Test water','water',1500,6,84,3200);
+insert into public.products(code,brand,name,category,size_ml,bottles_per_pack,packs_per_pallet,sale_price_bottle_millimes)
+values ('TEST-CAT-P01','Test','Test water','water',1500,6,84,700);
 insert into public.suppliers(code,name,phone,address) values ('TEST-CAT-S01','Test supplier',null,null);
 
 do $$
 begin
-  if not exists(select 1 from public.products where code='TEST-CAT-P01' and sale_price_pack_millimes=3200 and version=1) then raise exception 'admin product create/read'; end if;
+  if not exists(select 1 from public.products where code='TEST-CAT-P01' and sale_price_bottle_millimes=700 and version=1) then raise exception 'admin product create/read'; end if;
+  if not exists(select 1 from public.products where code='TEST-CAT-P01' and sale_price_pack_millimes is null and 10*bottles_per_pack*sale_price_bottle_millimes=42000) then raise exception 'bottle invoice calculation failed'; end if;
+  begin
+    update public.products set sale_price_pack_millimes=4200 where code='TEST-CAT-P01';
+    raise exception 'legacy pack price write accepted';
+  exception when insufficient_privilege then null;
+  end;
   if not exists(select 1 from public.suppliers where code='TEST-CAT-S01') then raise exception 'admin supplier create/read'; end if;
   begin
     insert into public.products(code,brand,name,size_ml,bottles_per_pack) values ('TEST-CAT-P01','Test','Duplicate',1500,6);
@@ -37,7 +43,7 @@ begin
   exception when check_violation then null;
   end;
   begin
-    update public.products set sale_price_pack_millimes=-1 where code='TEST-CAT-P01';
+    update public.products set sale_price_bottle_millimes=-1 where code='TEST-CAT-P01';
     raise exception 'negative price accepted';
   exception when check_violation then null;
   end;
@@ -63,15 +69,15 @@ begin
   end;
 end $$;
 
-update public.products set sale_price_pack_millimes=3500 where code='TEST-CAT-P01' and version=1;
+update public.products set sale_price_bottle_millimes=725 where code='TEST-CAT-P01' and version=1;
 update public.products set active=false where code='TEST-CAT-P01' and version=2;
 update public.suppliers set name='Test supplier updated' where code='TEST-CAT-S01' and version=1;
 do $$
 declare n integer;
 begin
-  if not exists(select 1 from public.products where code='TEST-CAT-P01' and not active and sale_price_pack_millimes=3500 and version=3) then raise exception 'version/archive/price update failed'; end if;
+  if not exists(select 1 from public.products where code='TEST-CAT-P01' and not active and sale_price_bottle_millimes=725 and version=3) then raise exception 'version/archive/price update failed'; end if;
   if not exists(select 1 from public.suppliers where code='TEST-CAT-S01' and version=2) then raise exception 'supplier version update failed'; end if;
-  update public.products set sale_price_pack_millimes=5000 where code='TEST-CAT-P01' and version=1;
+  update public.products set sale_price_bottle_millimes=800 where code='TEST-CAT-P01' and version=1;
   get diagnostics n=row_count;
   if n<>0 then raise exception 'stale UI update accepted'; end if;
 end $$;
@@ -130,7 +136,7 @@ reset role;
 do $$
 begin
   if (select count(*) from aw_private.catalogue_audit where actor_id='4a000000-0000-4000-8000-000000000001')<>5 then raise exception 'audit count mismatch'; end if;
-  if not exists(select 1 from aw_private.catalogue_audit where actor_id='4a000000-0000-4000-8000-000000000001' and entity='products' and operation='UPDATE' and before_row->>'sale_price_pack_millimes'='3200' and after_row->>'sale_price_pack_millimes'='3500') then raise exception 'exact price revision not audited'; end if;
+  if not exists(select 1 from aw_private.catalogue_audit where actor_id='4a000000-0000-4000-8000-000000000001' and entity='products' and operation='UPDATE' and before_row->>'sale_price_bottle_millimes'='700' and after_row->>'sale_price_bottle_millimes'='725') then raise exception 'exact price revision not audited'; end if;
 end $$;
 rollback;
-select 'PASS: admin CRUD/archive, integer price, constraints, stale update, actor audit, driver/disabled/anon denial; fixtures rolled back' as result;
+select 'PASS: admin CRUD/archive, exact bottle pricing, legacy write denied, constraints, stale update, actor audit, driver/disabled/anon denial; fixtures rolled back' as result;

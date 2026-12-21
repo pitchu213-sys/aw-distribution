@@ -1,23 +1,23 @@
 "use client";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import type {SupabaseClient} from "@supabase/supabase-js";
-import {formatMoney} from "@aw/shared";
+import {formatMoney,packSaleLine} from "@aw/shared";
 import styles from "./catalogue.module.css";
 
 type Kind="products"|"suppliers";
 type Lang="fr"|"ar";
 type Category="water"|"soft_drink"|"other";
 type Common={id:string;code:string;name:string;active:boolean;version:number};
-type Product=Common&{brand:string;category:Category;size_ml:number;bottles_per_pack:number;packs_per_pallet:number|null;sale_price_pack_millimes:number|null};
+type Product=Common&{brand:string;category:Category;size_ml:number;bottles_per_pack:number;packs_per_pallet:number|null;sale_price_bottle_millimes:number|null;sale_price_pack_millimes:number|null};
 type Supplier=Common&{phone:string|null;address:string|null};
 type Draft={code:string;name:string;brand:string;category:Category;size:string;pack:string;pallet:string;price:string;phone:string;address:string;active:boolean};
 const blank=(kind:Kind):Draft=>({code:(kind==="products"?"P-":"F-")+crypto.randomUUID().slice(0,8).toUpperCase(),name:"",brand:"",category:"water",size:"",pack:"",pallet:"",price:"",phone:"",address:"",active:true});
-const columns={products:"id,code,name,brand,category,size_ml,bottles_per_pack,packs_per_pallet,sale_price_pack_millimes,active,version",suppliers:"id,code,name,phone,address,active,version"};
+const columns={products:"id,code,name,brand,category,size_ml,bottles_per_pack,packs_per_pallet,sale_price_bottle_millimes,sale_price_pack_millimes,active,version",suppliers:"id,code,name,phone,address,active,version"};
 function integer(value:string,min:number,max:number):number|null{
   if(!/^\d+$/.test(value.trim()))return null;
   const n=Number(value);return Number.isSafeInteger(n)&&n>=min&&n<=max?n:null;
 }
-export function packPrice(value:string):number|null{
+export function bottlePrice(value:string):number|null{
   const v=value.trim().replace(",",".");
   if(!/^\d{1,9}(?:\.\d{1,3})?$/.test(v))return null;
   const [whole,fraction=""]=v.split(".");
@@ -58,7 +58,7 @@ export default function Catalogue({client,kind,lang}:{client:SupabaseClient;kind
   };
   const edit=(r:Product|Supplier)=>{
     const initial={...blank(kind),code:r.code,name:r.name,active:r.active};
-    if(isProduct){const p=r as Product;Object.assign(initial,{brand:p.brand,category:p.category,size:String(p.size_ml),pack:String(p.bottles_per_pack),pallet:p.packs_per_pallet===null?"":String(p.packs_per_pallet),price:priceText(p.sale_price_pack_millimes)})}
+    if(isProduct){const p=r as Product;Object.assign(initial,{brand:p.brand,category:p.category,size:String(p.size_ml),pack:String(p.bottles_per_pack),pallet:p.packs_per_pallet===null?"":String(p.packs_per_pallet),price:priceText(p.sale_price_bottle_millimes)})}
     else{const s=r as Supplier;Object.assign(initial,{phone:s.phone??"",address:s.address??""})}
     setEditing(r);setDraft(initial);setError(null);setMessage(false);
   };
@@ -70,9 +70,9 @@ export default function Catalogue({client,kind,lang}:{client:SupabaseClient;kind
     if(!/^[A-Z0-9][A-Z0-9._-]{1,39}$/.test(code)||!name||name.length>120){setError("invalid");return}
     let payload:Record<string,unknown>={code,name,active:draft.active};
     if(isProduct){
-      const size=integer(draft.size,1,1000000),pack=integer(draft.pack,1,1000),pallet=draft.pallet.trim()?integer(draft.pallet,1,10000):null,price=draft.price.trim()?packPrice(draft.price):null;
+      const size=integer(draft.size,1,1000000),pack=integer(draft.pack,1,1000),pallet=draft.pallet.trim()?integer(draft.pallet,1,10000):null,price=draft.price.trim()?bottlePrice(draft.price):null;
       if(!draft.brand.trim()||draft.brand.trim().length>80||size===null||pack===null||(draft.pallet.trim()&&pallet===null)||(draft.price.trim()&&price===null)){setError("invalid");return}
-      payload={...payload,brand:draft.brand.trim(),category:draft.category,size_ml:size,bottles_per_pack:pack,packs_per_pallet:pallet,sale_price_pack_millimes:price};
+      payload={...payload,brand:draft.brand.trim(),category:draft.category,size_ml:size,bottles_per_pack:pack,packs_per_pallet:pallet,sale_price_bottle_millimes:price};
     }else{
       if(draft.phone.trim().length>40||draft.address.trim().length>300){setError("invalid");return}
       payload={...payload,phone:draft.phone.trim()||null,address:draft.address.trim()||null};
@@ -95,6 +95,10 @@ export default function Catalogue({client,kind,lang}:{client:SupabaseClient;kind
     error==="duplicate"?t("Cette référence existe déjà.","هذا المرجع موجود بالفعل."):
     error==="conflict"?t("Enregistrement non modifié. Actualisez la liste puis réessayez.","لم يتم الحفظ. حدّث القائمة ثم أعد المحاولة."):
     t("Enregistrement non confirmé. Actualisez la liste avant de réessayer.","لم يتأكد الحفظ. حدّث القائمة قبل إعادة المحاولة.");
+  const previewPack=draft?integer(draft.pack,1,1000):null;
+  const previewBottle=draft?bottlePrice(draft.price):null;
+  const previewTotal=previewPack!==null&&previewBottle!==null?packSaleLine(1,previewPack,previewBottle).amount:null;
+  const legacy=editing&&isProduct?(editing as Product).sale_price_pack_millimes:null;
   const q=search.trim().toLowerCase();
   const filtered=rows.filter(r=>(r.code+" "+r.name+(isProduct?" "+(r as Product).brand:"")).toLowerCase().includes(q));
   const field=(key:"code"|"name"|"brand"|"size"|"pack"|"pallet"|"price"|"phone"|"address",label:string,opts:{required?:boolean;maxLength?:number;inputMode?:"numeric"|"decimal"|"tel";placeholder?:string}={})=><label className={styles.field} key={key}><span>{label}{opts.required?" *":""}</span><input value={draft?.[key]??""} onChange={e=>change(key,e.target.value)} disabled={busy} required={opts.required} maxLength={opts.maxLength} inputMode={opts.inputMode} placeholder={opts.placeholder}/></label>;
@@ -113,14 +117,16 @@ export default function Catalogue({client,kind,lang}:{client:SupabaseClient;kind
           {field("size",t("Contenance (ml)","السعة (مل)"),{required:true,inputMode:"numeric",maxLength:7,placeholder:"1500"})}
           {field("pack",t("Bouteilles / pack","قوارير / حزمة"),{required:true,inputMode:"numeric",maxLength:4,placeholder:"6"})}
           {field("pallet",t("Packs / palette (facultatif)","حزم / منصة (اختياري)"),{inputMode:"numeric",maxLength:5})}
-          {field("price",t("Prix de vente / pack (DT, facultatif)","سعر بيع الحزمة (د.ت، اختياري)"),{inputMode:"decimal",maxLength:13,placeholder:"3,200"})}
+          {field("price",t("Prix de vente / bouteille (DT, facultatif)","سعر بيع القارورة (د.ت، اختياري)"),{inputMode:"decimal",maxLength:13,placeholder:"0,700"})}
         </>:<>{field("phone",t("Téléphone (facultatif)","الهاتف (اختياري)"),{inputMode:"tel",maxLength:40})}{field("address",t("Adresse (facultatif)","العنوان (اختياري)"),{maxLength:300})}</>}
       </div>
+      {isProduct&&legacy!==null&&<p className={styles.notice}>{t("Ancienne valeur saisie (unité à confirmer) : ","القيمة السابقة (الوحدة بحاجة إلى تأكيد): ")}{formatMoney(legacy)}. {t("Saisissez vous-même le prix par bouteille ; aucune conversion automatique.","أدخل سعر القارورة الصحيح بنفسك؛ لم يتم إجراء تحويل تلقائي.")}</p>}
+      {isProduct&&<p className={styles.packPreview}>{t("Prix du pack (calculé) : ","سعر الحزمة (محسوب): ")}<strong>{previewTotal===null?"—":formatMoney(previewTotal)}</strong></p>}
       <label className={styles.active}><input type="checkbox" checked={draft.active} onChange={e=>change("active",e.target.checked)} disabled={busy}/>{t("Actif (décocher pour archiver)","نشط (ألغِ الاختيار للأرشفة)")}</label>
       <div className={styles.actions}><button className={styles.primary} type="submit" disabled={busy}>{busy?t("Enregistrement…","جارٍ الحفظ…"):t("Enregistrer","حفظ")}</button><button type="button" className={styles.secondary} disabled={busy} onClick={()=>{setDraft(null);setEditing(null);setError(null)}}>{t("Annuler","إلغاء")}</button></div>
     </form>}
     <div className={styles.searchRow}><input aria-label={t("Rechercher","بحث")} placeholder={t("Rechercher par nom ou référence…","ابحث بالاسم أو المرجع…")} value={search} onChange={e=>setSearch(e.target.value)}/><button className={styles.secondary} disabled={busy||loading} onClick={()=>{setError(null);setMessage(false);setDraft(null);setEditing(null);void load()}}>{t("Actualiser","تحديث")}</button></div>
-    {loading?<p className={styles.empty}>{t("Chargement…","جارٍ التحميل…")}</p>:filtered.length===0?<p className={styles.empty}>{t("Aucun résultat.","لا توجد سجلات.")}</p>:<div className={styles.list}>{filtered.map(r=><article className={styles.item} key={r.id}><div className={styles.itemMain}><span className={styles.code}>{r.code}</span><strong>{r.name}</strong>{isProduct?<><small>{(r as Product).brand} · {(r as Product).size_ml} ml · {(r as Product).bottles_per_pack} / pack</small><span className={styles.price}>{(r as Product).sale_price_pack_millimes===null?t("Prix non défini","السعر غير محدد"):formatMoney((r as Product).sale_price_pack_millimes!)}</span></>:<small>{(r as Supplier).phone??t("Pas de téléphone","لا يوجد هاتف")}</small>}</div><div className={styles.itemActions}><span className={r.active?styles.badge:styles.inactive}>{r.active?t("Actif","نشط"):t("Archivé","مؤرشف")}</span><button className={styles.secondary} disabled={busy} onClick={()=>edit(r)}>{t("Modifier","تعديل")}</button></div></article>)}</div>}
+    {loading?<p className={styles.empty}>{t("Chargement…","جارٍ التحميل…")}</p>:filtered.length===0?<p className={styles.empty}>{t("Aucun résultat.","لا توجد سجلات.")}</p>:<div className={styles.list}>{filtered.map(r=><article className={styles.item} key={r.id}><div className={styles.itemMain}><span className={styles.code}>{r.code}</span><strong>{r.name}</strong>{isProduct?<><small>{(r as Product).brand} · {(r as Product).size_ml} ml · {(r as Product).bottles_per_pack} / pack</small><span className={styles.price}>{(r as Product).sale_price_bottle_millimes===null?t((r as Product).sale_price_pack_millimes===null?"Prix non défini":"Prix par bouteille à confirmer",(r as Product).sale_price_pack_millimes===null?"السعر غير محدد":"يجب تأكيد سعر القارورة"):formatMoney((r as Product).sale_price_bottle_millimes!)+t(" / bouteille"," / قارورة")}</span>{(r as Product).sale_price_bottle_millimes!==null&&<small>{formatMoney(packSaleLine(1,(r as Product).bottles_per_pack,(r as Product).sale_price_bottle_millimes!).amount)}{t(" / pack"," / حزمة")}</small>}</>:<small>{(r as Supplier).phone??t("Pas de téléphone","لا يوجد هاتف")}</small>}</div><div className={styles.itemActions}><span className={r.active?styles.badge:styles.inactive}>{r.active?t("Actif","نشط"):t("Archivé","مؤرشف")}</span><button className={styles.secondary} disabled={busy} onClick={()=>edit(r)}>{t("Modifier","تعديل")}</button></div></article>)}</div>}
     {rows.length===1000&&<p>{t("Liste limitée aux 1 000 premières références.","القائمة محدودة بأول 1000 مرجع.")}</p>}
   </section>
 }

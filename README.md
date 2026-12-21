@@ -2,7 +2,7 @@
 
 Monorepo indépendant pour une activité de distribution de boissons en gros : administration web et application Android chauffeur, avec deux camions au démarrage.
 
-**Version 0.1.0 — démonstration, identité et catalogue (Mission 03-A).** Le tableau de bord et l’application Android utilisent toujours exclusivement des données fictives. La route web séparée `/connexion` vérifie de vrais comptes de test et leurs droits dans la base de développement AW dédiée. L’administrateur peut gérer les fiches produits et fournisseurs dans cette route; ces fiches sont enregistrées dans Supabase. Aucune facture fiscale, aucune opération de stock ou financière réelle. Ne pas l’utiliser en production.
+**Version 0.1.0 — démonstration, identité et catalogue (Mission 03-A).** Le tableau de bord et l’application Android utilisent toujours exclusivement des données fictives. La route web séparée `/connexion` vérifie de vrais comptes de test et leurs droits dans la base de développement AW dédiée. L’administrateur peut gérer les fiches produits et fournisseurs dans cette route; ces fiches sont enregistrées dans Supabase. La quantité de vente est en packs complets; le prix et la quantité facturée sont par bouteille. Le prix du pack est calculé, et les prix antérieurs doivent être confirmés. Aucune facture fiscale, aucune opération de stock ou financière réelle. Ne pas l’utiliser en production.
 
 ## Démarrage local
 
