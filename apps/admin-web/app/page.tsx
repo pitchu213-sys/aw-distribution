@@ -30,7 +30,7 @@ export default function Admin(){
    <div className="sidebar-foot"><div className="avatar">A</div><div><strong>{t("Administrateur","المسؤول")}</strong><small>{t("Compte démo","حساب تجريبي")}</small></div></div>
   </aside>
   <main>
-   <header><div><div className="crumb">AW Distribution / {t("Administration","الإدارة")}</div><h1>{t(nav.find(n=>n.id===page)!.fr,nav.find(n=>n.id===page)!.ar)}</h1></div><div className="header-actions"><Badge tone="amber">{t("Mode démo","وضع تجريبي")}</Badge><button className="button ghost" onClick={()=>setLang(lang==="fr"?"ar":"fr")}>{lang==="fr"?"العربية":"FR"}</button></div></header>
+   <header><div><div className="crumb">AW Distribution / {t("Administration","الإدارة")}</div><h1>{t(nav.find(n=>n.id===page)!.fr,nav.find(n=>n.id===page)!.ar)}</h1></div><div className="header-actions"><a href="/connexion" className="button ghost" style={{textDecoration:"none"}}>{t("Tester la connexion","اختبار تسجيل الدخول")}</a><Badge tone="amber">{t("Mode démo","وضع تجريبي")}</Badge><button className="button ghost" onClick={()=>setLang(lang==="fr"?"ar":"fr")}>{lang==="fr"?"العربية":"FR"}</button></div></header>
    <div className="notice" role="status"><span className="notice-icon">i</span>{t("Données fictives. Aucune opération financière réelle ni connexion à une base de données.","بيانات افتراضية. لا توجد معاملات مالية حقيقية أو اتصال بقاعدة البيانات.")}</div>
    {page==="overview"&&<>
     <div className="intro"><div><h2>{t("Activité de distribution","نشاط التوزيع")}</h2><p>{t("Suivi des ventes et de la disponibilité des produits.","متابعة المبيعات وتوفر المنتجات.")}</p></div><span className="date">{t("21 décembre 2026 · exemple","21 ديسمبر 2026 · مثال")}</span></div>

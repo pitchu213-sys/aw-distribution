@@ -17,7 +17,7 @@ Une mission à la fois. Ne pas passer à une mission suivante sans preuve des te
 
 ## État Mission 02-A
 
-Base d’identité et RLS appliquées et vérifiées sur le projet de développement dédié. Voir [le rapport 02-A](MISSION-02A.md). La mission 02-B (Auth et comptes) reste ouverte.
+Base d’identité et RLS appliquées et vérifiées sur le projet de développement dédié. Voir [le rapport 02-A](MISSION-02A.md). Mission 02-B : comptes de test et page web d’identité créés. Voir [le rapport 02-B](MISSION-02B.md). Recette HTTP réelle par le propriétaire, login final par nom d’utilisateur et Android restent ouverts.
 
 ## Mission 02 : instructions pour Codex
 
