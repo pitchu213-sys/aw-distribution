@@ -23,6 +23,10 @@ Base d’identité et RLS appliquées et vérifiées sur le projet de développe
 
 Catalogue produits/fournisseurs avec écritures réelles réservées à l’administrateur, contraintes, audit privé et tests RLS locaux et distants réussis. Interface FR/AR testée avec un serveur simulé; recette HTTP réelle du catalogue à faire. Voir [Mission 03-A](MISSION-03A.md). Correction confirmée : vente en packs complets, facture en bouteilles avec prix par bouteille; ancien champ prix/pack conservé en lecture seule. Mission 03-B : achats manuels, brouillon puis validation atomique avec lots et coût d’achat original par lot; aucune moyenne ni dernier prix. Scan/OCR à traiter ensuite.
 
+## État Mission 03-B
+
+Achats manuels en brouillon, validation atomique, lots individuels au coût original, protections et tests SQL distants réussis. Voir [Mission 03-B](MISSION-03B.md). Suite : recette navigateur réelle, stock/FIFO (Mission 04) et OCR ultérieur.
+
 ## Mission 02 : instructions pour Codex
 
 Lire ARCHITECTURE.md, vérifier le répertoire et la branche, exécuter les tests de mission 01. Préparer la base Supabase exclusivement AW Distribution (projet confirmé par l'utilisateur, jamais un projet existant non lié). Exiger une validation distincte avant toute utilisation d'une base réelle.

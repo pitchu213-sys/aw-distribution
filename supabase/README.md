@@ -11,6 +11,8 @@ Mission 02-A applied these versioned migrations to the newly created AW Distribu
 
 4. `20261221192226_aw_bottle_unit_pricing.sql`: canonical selling price per bottle, former pack input retained read-only (not converted or used in sales), unchanged RLS and audit.
 
+5. `20261221193631_aw_purchase_lots.sql`: manual purchase drafts, exact cost snapshots, atomic confirmation and lots, admin-only private commands and audit; no stock balance or financial movements.
+
 The live migration history and filenames match. The real project identifier and secrets are deliberately not committed. Do not reapply these scripts to an already migrated project or reset a remote database.
 
 ## Verification
@@ -22,3 +24,5 @@ As of Mission 02-B, three manually created test Auth accounts have been provisio
 Mission 03-A: `tests/catalogue_rls.sql` validates catalogue permissions, constraints, versions and audit in a rollback-only transaction. Both local and dedicated remote SQL tests passed. No products, suppliers or audit fixtures remained after verification. The private audit table deliberately has RLS enabled without a public access policy. Real catalogue HTTP operations still require acceptance testing. See [Mission 03-A](../docs/MISSION-03A.md).
 
 Catalogue correction: a previously entered product was preserved with identical original row fields, its new bottle price remains unset until the administrator confirms it. New clients write only `sale_price_bottle_millimes`; legacy clients cannot write the old price. Refresh the web app after deployment.
+
+Mission 03-B: run `tests/purchase_lots.sql` in the dedicated development/QA database as owner. Tests roll back rows, but internal non-fiscal lot sequence values may be consumed. Both local and dedicated remote SQL verification passed. See [Mission 03-B](../docs/MISSION-03B.md).
