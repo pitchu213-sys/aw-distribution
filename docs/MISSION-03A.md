@@ -43,3 +43,5 @@ Mission 03-B : achat manuel en brouillon puis validation atomique et attribution
 - Tests partagés (5), typechecks, build web, SQL local et SQL distant réussis. L’accès reste réservé à l’administrateur; l’écriture de l’ancien champ a été refusée par le test. Aucune donnée commerciale injectée, aucun changement de compte. Recette HTTP réelle et déploiement à confirmer.
 - Préparer achats et lots ensuite; ne pas transformer ou arrondir un coût d’achat fournisseur pour le faire correspondre au tarif de vente.
 - Navigateur mobile avec réponses API simulées : saisie à 0,700 DT/bouteille, pack calculé à 4,200 DT, modification, affichage liste, ancien prix à confirmer sans pré-remplissage puis confirmation manuelle (ancien montant conservé), régression rôles/connexion/RTL : réussi.
+
+**Décision révisée en Mission 04 :** prix de vente au pack et quantités facturées en packs (voir [Mission 04](MISSION-04.md)); les deux anciens champs restent en lecture seule.

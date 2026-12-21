@@ -11,7 +11,7 @@ insert into public.profiles(user_id,username,display_name,role,active) values
 set local role authenticated;
 select set_config('request.jwt.claim.sub','4b000000-0000-4000-8000-000000000001',true);
 select set_config('request.jwt.claims','{"sub":"4b000000-0000-4000-8000-000000000001","role":"authenticated","is_anonymous":false}',true);
-insert into public.products(code,brand,name,size_ml,bottles_per_pack,sale_price_bottle_millimes) values
+insert into public.products(code,brand,name,size_ml,bottles_per_pack,sale_price_per_pack_millimes) values
  ('TEST-PURCH-P1','Demo','Water',1500,6,700),('TEST-PURCH-P2','Demo','Water small',500,12,400);
 insert into public.suppliers(code,name) values ('TEST-PURCH-S1','Test supplier');
 
@@ -81,7 +81,7 @@ begin
   perform public.aw_transition_purchase(id2,1,'confirm');
   if (select count(*) from public.purchase_lots t join public.purchase_lines l on l.id=t.purchase_line_id where l.invoice_id=id2)<>2 then raise exception 'multiple lot confirmation'; end if;
   if not exists(select 1 from public.purchase_invoices where id=id2 and amount_millimes=42100 and status='confirmed') then raise exception 'bottle / pack total'; end if;
-  update public.products set name='Changed catalogue name',sale_price_bottle_millimes=900 where id=pid;
+  update public.products set name='Changed catalogue name',sale_price_per_pack_millimes=900 where id=pid;
   if not exists(select 1 from public.purchase_lines l join public.purchase_lots t on t.purchase_line_id=l.id where l.invoice_id=id1 and l.unit_cost_millimes=3200 and l.cost_basis='pack' and l.amount_millimes=32000 and l.product_name='Water')
      or not exists(select 1 from public.purchase_lines l join public.purchase_lots t on t.purchase_line_id=l.id where l.invoice_id=id2 and l.product_id=pid and l.unit_cost_millimes=575 and l.cost_basis='bottle' and l.amount_millimes=34500) then raise exception 'original batch cost lost'; end if;
   perform public.aw_save_purchase_draft(id3,null,sid,'TEST-PURCH-03',dd,dd,lines);

@@ -22,11 +22,9 @@ test("demo aggregates are consistent",()=>{
   assert.equal(trucks[0].stockPacks,products.reduce((sum,p)=>sum+p.truck1Packs,0));
 });
 
-test("whole-pack sales invoice bottles at exact bottle prices",()=>{
-  assert.deepEqual(packSaleLine(10,6,700),{quantity:60,pricePerBottle:700,amount:42000});
-  assert.equal(packSaleLine(1,12,333).amount,3996);
-  for(const packs of [0,-1,0.5])assert.throws(()=>packSaleLine(packs,6,700),RangeError);
-  assert.throws(()=>packSaleLine(1,0,700),RangeError);
-  assert.throws(()=>packSaleLine(1,6,0),RangeError);
-  assert.throws(()=>packSaleLine(Number.MAX_SAFE_INTEGER,6,700),RangeError);
+test("whole-pack sales use the pack unit price",()=>{
+  assert.deepEqual(packSaleLine(10,4200),{quantity:10,pricePerPack:4200,amount:42000});
+  for(const qty of [0,-1,0.5])assert.throws(()=>packSaleLine(qty,4200),RangeError);
+  assert.throws(()=>packSaleLine(1,0),RangeError);
+  assert.throws(()=>packSaleLine(Number.MAX_SAFE_INTEGER,4200),RangeError);
 });

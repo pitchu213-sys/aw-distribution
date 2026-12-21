@@ -114,9 +114,9 @@ export default function Purchases({client,lang}:{client:SupabaseClient;lang:Lang
   return <section className={s.catalogue}>
     <div className={s.head}><div><h2>{t("Achats et lots","المشتريات والدفعات")}</h2><p>{t("Factures fournisseurs et coût d’origine","فواتير الموردين وتكلفة الشراء الأصلية")}</p></div>{tab==="invoices"&&<button className={s.primary} disabled={busy||loading||!allowedProducts.length||!allowedSuppliers.length} onClick={begin}>{t("+ Achat","+ شراء")}</button>}</div>
     <div className={p.tabs}><button aria-pressed={tab==="invoices"} disabled={busy} onClick={()=>switchTab("invoices")}>{t("Factures","الفواتير")}</button><button aria-pressed={tab==="lots"} disabled={busy} onClick={()=>switchTab("lots")}>{t("Lots d’achat","دفعات الشراء")}</button></div>
-    <p className={s.notice}>{t("Données d’essai uniquement. La validation crée les lots, pas le stock disponible, les dettes ni une facture fiscale.","بيانات اختبار فقط. التأكيد ينشئ الدفعات، وليس رصيد المخزون أو الديون أو فاتورة ضريبية.")}</p>
+    <p className={s.notice}>{t("Données d’essai uniquement. La validation crée les lots et crédite le dépôt. Aucune dette ni facture fiscale.","بيانات اختبار فقط. التأكيد ينشئ الدفعات ويضيفها إلى المستودع؛ دون ديون أو فاتورة ضريبية.")}</p>
     {error&&<div role="alert" className={s.error}>{err}</div>}
-    {notice&&<div role="status" className={s.success}>{notice==="saved"?t("Brouillon enregistré.","تم حفظ المسودة."):notice==="confirmed"?t("Achat validé et lots créés.","تم تأكيد الشراء وإنشاء الدفعات."):t("Brouillon annulé.","تم إلغاء المسودة.")}</div>}
+    {notice&&<div role="status" className={s.success}>{notice==="saved"?t("Brouillon enregistré.","تم حفظ المسودة."):notice==="confirmed"?t("Achat validé et stock du dépôt crédité.","تم تأكيد الشراء وإضافة الكمية للمستودع."):t("Brouillon annulé.","تم إلغاء المسودة.")}</div>}
     {!loading&&(!allowedProducts.length||!allowedSuppliers.length)&&tab==="invoices"&&<p className={s.notice}>{t("Créez au moins un produit et un fournisseur actifs dans leurs sections avant un achat.","أضف منتجًا وموردًا نشطين في قسمي المنتجات والموردين قبل الشراء.")}</p>}
     {draft&&tab==="invoices"&&<form className={s.form} onSubmit={save}>
       <h3>{draft.version?t("Modifier le brouillon","تعديل المسودة"):t("Nouvelle facture fournisseur","فاتورة مورد جديدة")}</h3>

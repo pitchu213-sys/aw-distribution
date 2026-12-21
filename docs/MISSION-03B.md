@@ -31,3 +31,5 @@ La quantité est limitée à 100 000 packs par ligne, 100 lignes par facture; la
 
 Mission 04 : intégrer les lots confirmés au stock central via un mouvement initial idempotent et atomique; distinguer les quantités d'origine du stock disponible. FIFO par emplacement, conserver le coût exact et tester chargements/retours et concurrence avant les ventes. OCR, rapprochement fiscal et facture officielle sont encore hors périmètre.
 - Test navigateur mobile Playwright avec API simulée : création et modification du brouillon, confirmation explicite, deux achats (3,200 DT par pack puis 0,575 DT par bouteille), deux lots et montants exacts, affichage RTL, accès chauffeur masqué et aucune erreur/debordement : réussi. Ce test ne remplace pas la recette HTTP Supabase/Vercel réelle.
+
+**Mission 04 :** la validation crédite désormais le stock central automatiquement; le tarif de vente est révisé au pack, les coûts d’achat originaux restent inchangés. Voir [Mission 04](MISSION-04.md).

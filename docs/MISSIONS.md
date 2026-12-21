@@ -27,6 +27,10 @@ Catalogue produits/fournisseurs avec écritures réelles réservées à l’admi
 
 Achats manuels en brouillon, validation atomique, lots individuels au coût original, protections et tests SQL distants réussis. Voir [Mission 03-B](MISSION-03B.md). Suite : recette navigateur réelle, stock/FIFO (Mission 04) et OCR ultérieur.
 
+## État Mission 04
+
+Stock FIFO, réception achat, chargements, retours, transferts en transit, casse et comptages avec revue; prix de vente au pack (décision révisée), TVA non calculée provisoirement, à confirmer avec le comptable. Voir [Mission 04](MISSION-04.md). Tests SQL locaux/distants et build réussis; recette HTTP réelle et concurrence multi-session encore à vérifier.
+
 ## Mission 02 : instructions pour Codex
 
 Lire ARCHITECTURE.md, vérifier le répertoire et la branche, exécuter les tests de mission 01. Préparer la base Supabase exclusivement AW Distribution (projet confirmé par l'utilisateur, jamais un projet existant non lié). Exiger une validation distincte avant toute utilisation d'une base réelle.
