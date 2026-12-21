@@ -1,0 +1,11 @@
+{
+  "expo":{
+    "name":"AW Distribution",
+    "slug":"aw-distribution",
+    "version":"0.1.0",
+    "orientation":"portrait",
+    "userInterfaceStyle":"light",
+    "android":{"package":"com.awdistribution.chauffeur","versionCode":1},
+    "extra":{"mode":"demo"}
+  }
+}

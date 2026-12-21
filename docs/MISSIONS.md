@@ -1,0 +1,24 @@
+# Plan de développement et critères d'acceptation
+
+Une mission à la fois. Ne pas passer à une mission suivante sans preuve des tests pertinents. Toute modification de données réelles ou déploiement en production nécessite une validation dédiée. Utiliser exclusivement le dépôt AW Distribution.
+
+| Mission | Livraison | Critère essentiel |
+|---|---|---|
+| 01 | Monorepo, web, application Android, partagé, écrans fictifs FR/AR, documentation et API health | Typecheck, tests partagés, build web, export bundle Android. Pas d'écriture distante |
+| 02 | Supabase dédié, migrations, Auth, rôles, comptes et camions | Tests positifs/négatifs par rôle et matrice d'accès; aucune lecture de coût par chauffeur |
+| 03 | Produits, unités, fournisseurs, achats manuels et brouillon OCR | Lot et coût exact après validation, doublon refusé |
+| 04 | Stock hybride et FIFO, chargement/retour/transfert/journal/inventaire | Tests quantité/lot/coût, invariants, concurrence, idempotence |
+| 05 | Clients, ventes, remises, crédits et retours | Transaction atomique, plafond concurrent, correction originale conservée |
+| 06 | Journal financier, caisse, dépenses, recouvrements, clôtures | Réconciliation et clôture, contrôle des accès, remboursement |
+| 07 | Chauffeur - intégration réelle : parcours, brouillons locaux et reprise | Android réel, connectivité, aucune duplication, états brouillon/confirmé |
+| 08 | Administration et rapports | Calculs vérifiés contre un jeu de données connu, accès, filtres |
+| 09 | Documents A4, scan, imprimante, mises à jour APK | Échantillons OCR, validation fiscale, imprimante et téléphone physiques |
+| 10 | Sauvegarde, export, recette terrain, livraison | Restore testé, simulation de journées complètes avec deux camions, aucune donnée fictive en production |
+
+## Mission 02 : instructions pour Codex
+
+Lire ARCHITECTURE.md, vérifier le répertoire et la branche, exécuter les tests de mission 01. Préparer la base Supabase exclusivement AW Distribution (projet confirmé par l'utilisateur, jamais un projet existant non lié). Exiger une validation distincte avant toute utilisation d'une base réelle.
+
+Livrables : schéma initial des profils, affectations, camions, emplacements et autorisations, migrations versionnées, modèle de login username via Supabase Auth sans système de mots de passe artisanal, contrôles serveur et RLS/Grants testés. Aucun moteur financier ou FIFO complet dans cette mission. Séparer identité du conducteur et camion, permettre désactivation et vérifier session/compte actif pour les opérations. Pour les comptes démo : utiliser uniquement des identifiants de test, secrets fournis par environnement local, pas de mot de passe dans Git. Ajouter validation des variables, vérifier et documenter les permissions de table et de stockage. Ne pas publier de clé, ne pas exécuter de reset distant.
+
+Tests : accès admin, chauffeur 01 et 02 dans leurs périmètres, anonyme refusé, compte désactivé refusé, aucun coût ou accès à caisse d'un autre chauffeur. Rapporter commandes, résultats bruts pertinents, branche/commit, modifications, limites et étapes restantes. Ne pas annoncer un test non exécuté.
