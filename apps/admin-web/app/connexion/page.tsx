@@ -3,11 +3,13 @@ import {useCallback,useEffect,useRef,useState,type FormEvent} from "react";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {testEmail,makeIdentityClient,readIdentity,IdentityError,storageKey,type Identity} from "./identity";
 import styles from "./identity.module.css";
+import Catalogue from "./catalogue";
 
 type Language="fr"|"ar";
 type View={kind:"loading"|"login"|"unconfigured"|"unavailable"|"denied"}|{kind:"ready";identity:Identity;checkedAt:Date};
 export default function Connexion(){
   const [lang,setLang]=useState<Language>("fr");
+  const [workspace,setWorkspace]=useState<"access"|"products"|"suppliers">("access");
   const [view,setView]=useState<View>({kind:"loading"});
   const [username,setUsername]=useState("");
   const [password,setPassword]=useState("");
@@ -43,6 +45,7 @@ export default function Connexion(){
       if(event==="SIGNED_OUT"){
         generation.current++;
         setView({kind:"login"});
+        setWorkspace("access");
         setPassword("");
         return;
       }
@@ -108,7 +111,7 @@ export default function Connexion(){
       <div className={styles.brand}><span className="monogram">AW<span/></span><div><strong>AW Distribution</strong><small>{t("Espace de test sécurisé","فضاء الاختبار الآمن")}</small></div></div>
       <button type="button" className={styles.lang} onClick={toggleLanguage}>{lang==="fr"?"العربية":"FR"}</button>
     </div>
-    <main className={styles.content}>
+    <main className={styles.content+(view.kind==="ready"&&view.identity.profile.role==="admin"&&workspace!=="access"?" "+styles.contentWide:"")}>
       <div className={styles.notice}>{t("Test des accès réels · aucune vente, facture, donnée client ou opération de stock réelle.","اختبار الحسابات الفعلية · دون مبيعات أو فواتير أو بيانات عملاء أو حركة مخزون حقيقية.")}</div>
       {view.kind==="loading"&&<section className={styles.card} aria-busy="true"><h1>{t("Vérification de la session…","جارٍ التحقق من الجلسة…")}</h1></section>}
       {view.kind==="unconfigured"&&<section className={styles.card}><h1>{t("Configuration requise","الاتصال غير مهيأ")}</h1><p>{t("La connexion à Supabase n'est pas encore configurée sur ce déploiement. Aucun accès réel n'est ouvert.","لم تتم تهيئة Supabase في هذا النشر بعد. لا يمكن الدخول الفعلي.")}</p><a href="/" className={styles.secondary}>{t("Voir la démo fictive","فتح النسخة الافتراضية")}</a></section>}
@@ -130,10 +133,15 @@ export default function Connexion(){
       {view.kind==="ready"&&<section className={styles.card}>
         <div className={styles.heading}><span className={styles.statusDot}/><span>{t("Identité vérifiée","تم التحقق من الهوية")}</span></div>
         <div className={styles.welcome}><div><h1>{view.identity.profile.display_name}</h1><p>{view.identity.profile.role==="admin"?t("Administration","الإدارة"):t("Espace chauffeur","فضاء السائق")} · {view.identity.profile.username}</p></div><span className={styles.role}>{view.identity.profile.role==="admin"?t("Admin","مدير"):t("Chauffeur","سائق")}</span></div>
+        {view.identity.profile.role==="admin"&&<nav className={styles.workspaceTabs} aria-label={t("Sections de gestion","أقسام الإدارة")}>
+          {([{key:"access",fr:"Accès",ar:"الصلاحيات"},{key:"products",fr:"Produits",ar:"المنتجات"},{key:"suppliers",fr:"Fournisseurs",ar:"الموردون"}] as const).map(tab=><button type="button" key={tab.key} aria-pressed={workspace===tab.key} className={workspace===tab.key?styles.tabActive:styles.tab} onClick={()=>setWorkspace(tab.key)}>{t(tab.fr,tab.ar)}</button>)}
+        </nav>}
+        {view.identity.profile.role==="admin"&&workspace!=="access"&&client.current?<Catalogue key={workspace+view.identity.profile.user_id} client={client.current} kind={workspace} lang={lang}/>:<>
         <h2>{view.identity.profile.role==="admin"?t("Camions autorisés","الشاحنات المسموحة"):t("Votre camion","شاحنتك")}</h2>
         {view.identity.trucks.length===0?<p className={styles.empty}>{t("Aucun camion actuellement affecté.","لا توجد شاحنة محددة حاليًا.")}</p>:<div className={styles.trucks}>{view.identity.trucks.map(truck=><article className={styles.truck} key={truck.id}><div className={styles.truckIcon} aria-hidden><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M2 4h13v13H2z M15 9h4l3 4v4h-7 M6 17a2 2 0 1 0 0 4 2 2 0 0 0 0-4m12 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4"/></svg></div><div><strong>{truck.name}</strong><small>{truck.code}</small></div><span className={styles.role}>{truck.active?t("Actif","نشطة"):t("Inactif","معطلة")}</span></article>)}</div>}
         <h2>{t("Emplacements autorisés","مواقع التخزين المسموحة")}</h2>
         <div className={styles.locations}>{view.identity.locations.map(l=><div key={l.id}><strong>{l.name}</strong><small>{l.code}</small></div>)}{view.identity.locations.length===0&&<p>{t("Aucun emplacement.","لا توجد مواقع.")}</p>}</div>
+        </>}
         <p className={styles.checked}>{t("Dernier contrôle","آخر تحقق")}: {view.checkedAt.toLocaleTimeString(lang==="ar"?"ar-TN":"fr-TN",{timeZone:"Africa/Tunis",hour:"2-digit",minute:"2-digit",second:"2-digit"})}</p>
         <div className={styles.actions}><button className={styles.primary} onClick={()=>{if(client.current)void refresh(client.current)}}>{t("Actualiser les accès","تحديث الصلاحيات")}</button><button className={styles.secondary} disabled={busy} onClick={signOut}>{t("Se déconnecter","تسجيل الخروج")}</button></div>
       </section>}

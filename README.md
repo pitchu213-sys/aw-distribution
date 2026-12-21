@@ -2,7 +2,7 @@
 
 Monorepo indépendant pour une activité de distribution de boissons en gros : administration web et application Android chauffeur, avec deux camions au démarrage.
 
-**Version 0.1.0 — démonstration et test d’identité (Mission 02-B).** Le tableau de bord et l’application Android utilisent toujours exclusivement des données fictives. La route web séparée `/connexion` vérifie de vrais comptes de test et leurs droits dans la base de développement AW dédiée. Aucune facture fiscale, aucune opération de stock ou financière réelle. Ne pas l’utiliser en production.
+**Version 0.1.0 — démonstration, identité et catalogue (Mission 03-A).** Le tableau de bord et l’application Android utilisent toujours exclusivement des données fictives. La route web séparée `/connexion` vérifie de vrais comptes de test et leurs droits dans la base de développement AW dédiée. L’administrateur peut gérer les fiches produits et fournisseurs dans cette route; ces fiches sont enregistrées dans Supabase. Aucune facture fiscale, aucune opération de stock ou financière réelle. Ne pas l’utiliser en production.
 
 ## Démarrage local
 
@@ -35,4 +35,4 @@ Suivre les instructions Expo pour un terminal Android compatible. La compilation
 - `docs/ARCHITECTURE.md` : décisions et règles à préserver.
 - `docs/MISSIONS.md` : étapes et critères de validation.
 
-La validation réelle des connexions web et des sessions reste nécessaire. Les opérations métier, le login final par nom d’utilisateur et les accès Android ne sont pas encore intégrés. Aucun projet Supabase existant non lié ne doit être réutilisé.
+Les trois connexions web de test ont été confirmées par le propriétaire. La recette HTTP réelle du catalogue, les achats, le stock, les ventes, le login final par nom d’utilisateur et les accès Android restent à valider ou à intégrer. Voir `docs/MISSION-03A.md`. Aucun projet Supabase existant non lié ne doit être réutilisé.

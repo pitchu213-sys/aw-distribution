@@ -13,3 +13,5 @@
 .footer{max-width:none;text-align:center;color:#647d85;font-size:12px;margin:0 auto;padding:18px}
 @media(min-width:760px){.content{padding-top:48px}.card{padding:32px}}
 @media(max-width:380px){.card{padding:18px}.welcome{align-items:flex-start;flex-direction:column}.actions>*{min-width:100%}.truck{padding:10px;gap:8px}.truckIcon{width:40px;height:40px}}
+
+.contentWide{width:min(100%,940px)}.workspaceTabs{margin-top:20px;display:flex;gap:7px;flex-wrap:wrap}.tab,.tabActive{flex:1;min-height:42px;border:1px solid #dce7e9;border-radius:8px;padding:10px 12px;background:white;color:#073b50;font-weight:700}.tabActive{background:#087f8c;border-color:#087f8c;color:white}

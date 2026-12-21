@@ -17,7 +17,11 @@ Une mission à la fois. Ne pas passer à une mission suivante sans preuve des te
 
 ## État Mission 02-A
 
-Base d’identité et RLS appliquées et vérifiées sur le projet de développement dédié. Voir [le rapport 02-A](MISSION-02A.md). Mission 02-B : comptes de test et page web d’identité créés. Voir [le rapport 02-B](MISSION-02B.md). Recette HTTP réelle par le propriétaire, login final par nom d’utilisateur et Android restent ouverts.
+Base d’identité et RLS appliquées et vérifiées sur le projet de développement dédié. Voir [le rapport 02-A](MISSION-02A.md). Mission 02-B : comptes de test et page web d’identité créés. Voir [le rapport 02-B](MISSION-02B.md). Les trois connexions de test ont été confirmées par le propriétaire. Login final par nom d’utilisateur et Android restent ouverts.
+
+## État Mission 03-A
+
+Catalogue produits/fournisseurs avec écritures réelles réservées à l’administrateur, contraintes, audit privé et tests RLS locaux et distants réussis. Interface FR/AR testée avec un serveur simulé; recette HTTP réelle du catalogue à faire. Voir [Mission 03-A](MISSION-03A.md). Mission 03-B : achats manuels, brouillon puis validation atomique avec lots et coût d’achat original par lot; aucune moyenne ni dernier prix. Scan/OCR à traiter ensuite.
 
 ## Mission 02 : instructions pour Codex
 
