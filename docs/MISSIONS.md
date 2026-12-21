@@ -15,6 +15,10 @@ Une mission à la fois. Ne pas passer à une mission suivante sans preuve des te
 | 09 | Documents A4, scan, imprimante, mises à jour APK | Échantillons OCR, validation fiscale, imprimante et téléphone physiques |
 | 10 | Sauvegarde, export, recette terrain, livraison | Restore testé, simulation de journées complètes avec deux camions, aucune donnée fictive en production |
 
+## État Mission 02-A
+
+Base d’identité et RLS appliquées et vérifiées sur le projet de développement dédié. Voir [le rapport 02-A](MISSION-02A.md). La mission 02-B (Auth et comptes) reste ouverte.
+
 ## Mission 02 : instructions pour Codex
 
 Lire ARCHITECTURE.md, vérifier le répertoire et la branche, exécuter les tests de mission 01. Préparer la base Supabase exclusivement AW Distribution (projet confirmé par l'utilisateur, jamais un projet existant non lié). Exiger une validation distincte avant toute utilisation d'une base réelle.

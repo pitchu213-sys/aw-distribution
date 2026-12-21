@@ -1,3 +1,16 @@
-# Supabase
-Dedicated AW Distribution project, to be created/connected in Mission 02 only after the target account and project are confirmed. Do not point this repo at any existing client or unrelated project.
-All schema changes will be versioned in migrations; role/access tests belong in tests. Mission 01 does not create tables, Auth users, or remote resources.
+# Supabase — AW Distribution
+
+**Dedicated development database only.** Never point this repository, migration, test, seed or environment at any Hatchery or other unrelated project.
+
+Mission 02-A applied these versioned migrations to the newly created AW Distribution project, after checking that it was healthy and empty:
+
+1. `20261221181929_aw_identity_foundation.sql`: authorization profiles, fleet, driver assignments, locations, RLS, explicit grants and the two generic trucks/central depot.
+2. `20261221182053_aw_harden_foundation.sql`: remove unnecessary execution grants from the automatic-RLS event-trigger function if present, and add a composite foreign-key index.
+
+The live migration history and filenames match. The real project identifier and secrets are deliberately not committed. Do not reapply these scripts to an already migrated project or reset a remote database.
+
+## Verification
+
+`tests/identity_rls.sql` runs the SQL access matrix inside a transaction that rolls back all synthetic Auth users and records. Execute it only as the database owner in an isolated AW development or QA database after migrations. It does not test real Supabase Auth login, session refresh, API exposure or mobile clients. See [Mission 02-A](../docs/MISSION-02A.md) for the tested results and pending work.
+
+No real Auth accounts have been provisioned and the demo applications are not connected to the database yet. Keep the Data API enabled, automatic access grants disabled, RLS enabled and `aw_private` out of exposed schemas. Do not put service-role/secret keys in public environment variables or Git.

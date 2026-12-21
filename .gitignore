@@ -15,3 +15,7 @@ coverage/
 eas-credentials.json
 .DS_Store
 *.log
+
+# Local Supabase CLI metadata (may contain project linkage)
+supabase/.temp/
+supabase/.branches/
