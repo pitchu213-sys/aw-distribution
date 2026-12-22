@@ -36,3 +36,5 @@ Suivre les instructions Expo pour un terminal Android compatible. La compilation
 - `docs/MISSIONS.md` : étapes et critères de validation.
 
 Les trois connexions web de test ont été confirmées par le propriétaire. La recette HTTP réelle et simultanée des flux, le login final par nom d’utilisateur et les accès Android restent à valider ou à intégrer. Voir `docs/MISSION-03A.md`, `docs/MISSION-03B.md` `docs/MISSION-04.md` et `docs/MISSION-05.md`. Aucun projet Supabase existant non lié ne doit être réutilisé.
+
+Mission 05-B : espace chauffeur web entièrement distinct, tableau de bord, navigation clients, vente par photos du stock de son camion, paiement séparé, aperçu et PDF A4 de test. Ajouter les photos réelles dans Produits → Modifier. Voir `docs/MISSION-05B.md`; facturation fiscale et imprimante Bluetooth non validées.

@@ -3,6 +3,7 @@ import {useEffect,useRef,useState,type FormEvent} from "react";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {formatMoney} from "@aw/shared";
 import styles from "./catalogue.module.css";
+import {PhotoEditor} from "./product-photo";
 
 type Kind="products"|"suppliers";
 type Lang="fr"|"ar";
@@ -109,6 +110,7 @@ export default function Catalogue({client,kind,lang}:{client:SupabaseClient;kind
     {message&&<div role="status" className={styles.success}>{t("Enregistrement confirmé.","تم الحفظ بنجاح.")}</div>}
     {draft&&<form className={styles.form} onSubmit={save}>
       <h3>{editing?t("Modifier","تعديل"):t("Nouvelle fiche","إضافة سجل")}</h3>
+      {isProduct&&editing&&<PhotoEditor key={editing.id} client={client} id={editing.id} lang={lang}/>}
       <div className={styles.fields}>
         {field("code",t("Référence","المرجع"),{required:true,maxLength:40})}
         {field("name",t("Désignation","التسمية"),{required:true,maxLength:120})}

@@ -7,6 +7,7 @@ import Catalogue from "./catalogue";
 import Purchases from "./purchases";
 import Stock from "./stock";
 import Commercial from "./commercial";
+import Driver from "./driver";
 
 type Language="fr"|"ar";
 type View={kind:"loading"|"login"|"unconfigured"|"unavailable"|"denied"}|{kind:"ready";identity:Identity;checkedAt:Date};
@@ -109,6 +110,7 @@ export default function Connexion(){
     finally{setPassword("");setUsername("");setBusy(false)}
   };
 
+  if(view.kind==="ready"&&view.identity.profile.role==="driver"&&view.identity.trucks.length>0&&client.current)return <Driver key={view.identity.profile.user_id+"-"+view.identity.trucks[0].id} client={client.current} identity={view.identity} lang={lang} onLanguage={toggleLanguage} onSignOut={()=>void signOut()}/>;
   return <div className={styles.shell} dir={lang==="ar"?"rtl":"ltr"} lang={lang}>
     <div className={styles.topbar}>
       <div className={styles.brand}><span className="monogram">AW<span/></span><div><strong>AW Distribution</strong><small>{t("Espace de test sécurisé","فضاء الاختبار الآمن")}</small></div></div>

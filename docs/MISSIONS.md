@@ -42,3 +42,6 @@ Tests : accès admin, chauffeur 01 et 02 dans leurs périmètres, anonyme refus�
 ## État Mission 05
 
 Vente passage et ventes camion, trois tarifs, création client depuis les comptes autorisés, paiements et retours par lot, annulations tracées. Tests SQL dédiés réussis; validation HTTP sur téléphone, concurrence multi-session et facturation A4 à faire. Voir [Mission 05](MISSION-05.md). Mission 06 : dépenses, remise de caisse, clôture des journées et réconciliation.
+
+## État Mission 05-B
+Refonte chauffeur : accueil sécurisé, cartes clients, vente guidée, photos réelles, paiement indépendant, aperçu facture de test A4 et réouverture historique. Voir [Mission 05-B](MISSION-05B.md). Recette sur téléphone et imprimante indispensable avant usage réel.

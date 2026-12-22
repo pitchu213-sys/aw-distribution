@@ -34,3 +34,5 @@ Mission 03-B: run `tests/purchase_lots.sql` in the dedicated development/QA data
 Mission 04: `tests/stock_fifo.sql` was executed locally and on the dedicated AW database with rollback. No test rows remained. Earlier catalogue/purchase regression tests now use the confirmed pack sale price field. The old price fields are read-only. Stock is real in the development database; do not use customer data before production acceptance. See [Mission 04](../docs/MISSION-04.md).
 
 Mission 05: `tests/commercial.sql` runs in a rollback-only transaction. Test only the dedicated AW database. See [Mission 05](../docs/MISSION-05.md).
+
+Mission 05-B : migration `20261222184738_aw_driver_experience.sql` (photos sous RLS, agrégats chauffeur du jour, snapshot original de facture), tests `tests/driver_ui.sql` avec rollback. Aucun changement des commandes de vente/stock.
