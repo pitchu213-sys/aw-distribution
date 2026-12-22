@@ -21,6 +21,10 @@ const paths:Record<string,ReactNode>={
  load:<><path d="M3 7h12v12H3zM15 12h5l2 3v4h-7M7 4h10m-3-3 3 3-3 3"/><circle cx="6" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/></>,
  camera:<><path d="M3 6h5l2-3h4l2 3h5v15H3z"/><circle cx="12" cy="13" r="4"/></>,
  logout:<><path d="M11 3H4v18h7M10 12h12m-5-5 5 5-5 5"/></>,
+ bell:<><path d="M18 8a6 6 0 0 0-12 0v4l-2 3v2h16v-2l-2-3zM10 20a2 2 0 0 0 4 0"/></>,
+ fuel:<><rect x="3" y="3" width="12" height="17" rx="2"/><path d="M3 10h12M15 7h3l3 4v7a2 2 0 0 1-4 0v-5h-2M2 21h14"/></>,
+ wrench:<path d="M14 6a5 5 0 0 0-6 6L3 17a3 3 0 0 0 4 4l6-6a5 5 0 0 0 6-6l-4 3-3-3z"/>,
+ shield:<><path d="m12 3 8 3v6c0 5-4 8-8 10-4-2-8-5-8-10V6z"/><path d="m9 12 2 2 4-4"/></>,
  cash:<><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M5 8h1m12 8h1"/></>
 };
 export default function DriverIcon({name,size=22}:{name:string;size?:number}){return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{paths[name]??paths.package}</svg>}

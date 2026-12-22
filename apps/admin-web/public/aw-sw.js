@@ -1,0 +1,18 @@
+// Notification-only worker: never caches authenticated pages or API responses.
+self.addEventListener("push", event => {
+  let data={};
+  try { data=event.data?.json()||{}; } catch {}
+  event.waitUntil(self.registration.showNotification("AW Distribution",{
+    body:"Une échéance véhicule approche ou a expiré. Consultez Mon véhicule.",
+    tag:typeof data.tag==="string"&&/^aw-vehicle-[a-f0-9-]{36}$/.test(data.tag)?data.tag:"aw-vehicle",
+    icon:"/aw-icon.svg",
+    data:{url:"/connexion"}
+  }));
+});
+self.addEventListener("notificationclick", event=>{
+  event.notification.close();
+  event.waitUntil(clients.matchAll({type:"window",includeUncontrolled:true}).then(list=>{
+    const client=list.find(c=>new URL(c.url).origin===self.location.origin&&new URL(c.url).pathname==="/connexion");
+    return client?client.focus():clients.openWindow("/connexion");
+  }));
+});
