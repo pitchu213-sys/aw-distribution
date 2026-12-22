@@ -15,6 +15,8 @@ Mission 02-A applied these versioned migrations to the newly created AW Distribu
 
 6. `20261221203020_aw_stock_fifo.sql`: confirmed sale price per pack, immutable lot cost, purchase receipt stock trigger, existing lot backfill, serialized FIFO stock movement commands and safe per-role stock snapshot, transit and inventory.
 
+7. `20261222174917_aw_commercial_sales.sql`: trois tarifs, clients, ventes atomiques, stock FIFO, retours par lot, annulations et encaissements alloués aux factures; registre de demandes idempotent.
+
 The live migration history and filenames match. The real project identifier and secrets are deliberately not committed. Do not reapply these scripts to an already migrated project or reset a remote database.
 
 ## Verification
@@ -30,3 +32,5 @@ Catalogue correction: a previously entered product was preserved with identical 
 Mission 03-B: run `tests/purchase_lots.sql` in the dedicated development/QA database as owner. Tests roll back rows, but internal non-fiscal lot sequence values may be consumed. Both local and dedicated remote SQL verification passed. See [Mission 03-B](../docs/MISSION-03B.md).
 
 Mission 04: `tests/stock_fifo.sql` was executed locally and on the dedicated AW database with rollback. No test rows remained. Earlier catalogue/purchase regression tests now use the confirmed pack sale price field. The old price fields are read-only. Stock is real in the development database; do not use customer data before production acceptance. See [Mission 04](../docs/MISSION-04.md).
+
+Mission 05: `tests/commercial.sql` runs in a rollback-only transaction. Test only the dedicated AW database. See [Mission 05](../docs/MISSION-05.md).

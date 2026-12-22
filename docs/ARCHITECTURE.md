@@ -79,3 +79,7 @@ Analyses : ventes par période, produit, camion, client; marge d'origine (hors a
 - https://supabase.com/docs/guides/auth/passwords
 - https://supabase.com/docs/guides/database/postgres/row-level-security
 - https://supabase.com/changelog
+
+## 10. Décisions Mission 05 (22/12/2026)
+
+Les chauffeurs choisissent librement Normal, Offre 1 ou Offre 2, en packs entiers; seul l’admin fixe les tarifs. Les clients sont communs, créables par admin/chauffeur. Afficher le solde global sans plafond bloquant. Les règlements d’anciennes dettes sont alloués par ordre des ventes non soldées; caisse = emplacement ayant réellement reçu l’argent. Vente passage = dépôt, caisse dépôt. Retour exact sur lot de la vente d’origine, marchandise abîmée sortie séparément; remboursement explicite si le compte de vente devient créditeur. Le retour physique vise l’emplacement vendeur; remboursement par la caisse du compte qui l’enregistre. Le chauffeur annule sa vente seule si aucun retour ou règlement ultérieur lié, sinon admin; l’admin annule le restant avec récupération physique et rembourse le montant net. Aucune suppression d’historique. Les chiffres sont des écritures commerciales de test, pas des documents fiscaux. Pas de TVA calculée tant que le comptable n’a pas validé les règles.
