@@ -3,8 +3,8 @@ self.addEventListener("push", event => {
   let data={};
   try { data=event.data?.json()||{}; } catch {}
   event.waitUntil(self.registration.showNotification("AW Distribution",{
-    body:"Une échéance véhicule approche ou a expiré. Consultez Mon véhicule.",
-    tag:typeof data.tag==="string"&&/^aw-vehicle-[a-f0-9-]{36}$/.test(data.tag)?data.tag:"aw-vehicle",
+    body:typeof data.tag==="string"&&/^aw-supplier-[a-f0-9-]{36}$/.test(data.tag)?"Une échéance fournisseur approche ou a expiré. Consultez Comptes fournisseurs.":"Une échéance véhicule approche ou a expiré. Consultez Mon véhicule.",
+    tag:typeof data.tag==="string"&&/^aw-(vehicle|supplier)-[a-f0-9-]{36}$/.test(data.tag)?data.tag:"aw-vehicle",
     icon:"/aw-icon.svg",
     data:{url:"/connexion"}
   }));

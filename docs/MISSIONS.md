@@ -45,3 +45,6 @@ Vente passage et ventes camion, trois tarifs, création client depuis les compte
 
 ## État Mission 05-B
 Refonte chauffeur : accueil sécurisé, cartes clients, vente guidée, photos réelles, paiement indépendant, aperçu facture de test A4 et réouverture historique. Voir [Mission 05-B](MISSION-05B.md). Recette sur téléphone et imprimante indispensable avant usage réel.
+
+## État Mission 07
+Réception avec règlement atomique, comptes fournisseurs, suivi chèques et échéances, justificatifs, Bon de réception PDF et lecture photo optionnelle. Voir [Mission 07](MISSION-07.md). OCR réel à activer avec les identifiants du client; recette mobile et imprimante à effectuer.

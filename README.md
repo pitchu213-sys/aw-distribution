@@ -40,3 +40,6 @@ Les trois connexions web de test ont été confirmées par le propriétaire. La 
 Mission 05-B : espace chauffeur web entièrement distinct, tableau de bord, navigation clients, vente par photos du stock de son camion, paiement séparé, aperçu et PDF A4 de test. Ajouter les photos réelles dans Produits → Modifier. Voir `docs/MISSION-05B.md`; facturation fiscale et imprimante Bluetooth non validées.
 
 Mission 06 : **Caisse & véhicules** dans /connexion : dépenses par camion, remise intégrale du solde et confirmation responsable, documents et rappels push, comparaison mensuelle de la marge après frais. Voir `docs/MISSION-06.md`. Notifications sur téléphone à activer et tester par appareil.
+
+### Mission 07 — Achats et comptes fournisseurs
+Voir [documentation](docs/MISSION-07.md) : réception, lots, paiements fournisseurs, chèques, échéances, bons PDF et analyse optionnelle des photos de facture.
