@@ -48,3 +48,6 @@ Refonte chauffeur : accueil sécurisé, cartes clients, vente guidée, photos r�
 
 ## État Mission 07
 Réception avec règlement atomique, comptes fournisseurs, suivi chèques et échéances, justificatifs, Bon de réception PDF et lecture photo optionnelle. Voir [Mission 07](MISSION-07.md). OCR réel à activer avec les identifiants du client; recette mobile et imprimante à effectuer.
+
+## État Mission 08
+Caisse globale, capital et corrections protégées, dépenses centrales et récurrentes, réservations chèques, tableau de bord et rapports de gestion PDF/XLSX. Voir [Mission 08](MISSION-08.md). Les tests SQL et build sont réussis; confirmation Auth sur téléphone, notifications physiques et recette finale restent à effectuer.

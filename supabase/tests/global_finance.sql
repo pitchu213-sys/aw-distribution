@@ -1,0 +1,83 @@
+-- QA only; fixtures and transactions roll back (sequence gaps possible).
+begin;
+insert into auth.users(id,email) values ('8d000000-0000-4000-8000-000000000001','global-test-admin@example.invalid'),('8d000000-0000-4000-8000-000000000002','global-test-driver@example.invalid');
+insert into public.profiles(user_id,username,display_name,role,active) values ('8d000000-0000-4000-8000-000000000001','global_test_admin','Global admin','admin',true),('8d000000-0000-4000-8000-000000000002','global_test_driver','Global driver','driver',true);
+insert into auth.sessions(id,user_id,created_at) select ('8d010000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,'8d000000-0000-4000-8000-000000000001',clock_timestamp() from generate_series(1,9) n;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','8d000000-0000-4000-8000-000000000001',true);
+select set_config('request.jwt.claims','{"sub":"8d000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+insert into public.products(code,brand,name,size_ml,bottles_per_pack,sale_price_per_pack_millimes) values ('TEST-GLOB-P','Test','Test water',1500,6,5000);
+insert into public.suppliers(code,name) values ('TEST-GLOB-S','Test supplier');
+do $$
+declare baseline bigint;book bigint;initial_id uuid:=gen_random_uuid();addition_id uuid:=gen_random_uuid();withdraw_id uuid:=gen_random_uuid();inv uuid:=gen_random_uuid();cheque uuid:=gen_random_uuid();transfer uuid:=gen_random_uuid();expense uuid:=gen_random_uuid();ep uuid:=gen_random_uuid();echeque uuid:=gen_random_uuid();cat uuid:=gen_random_uuid();day0 date:=(now() at time zone 'Africa/Tunis')::date; data jsonb;claims jsonb:=jsonb_build_object('sub','8d000000-0000-4000-8000-000000000001','role','authenticated','amr',jsonb_build_array(jsonb_build_object('method','password','timestamp',extract(epoch from clock_timestamp())::bigint)));p uuid:=(select id from public.products where code='TEST-GLOB-P');s uuid:=(select id from public.suppliers where code='TEST-GLOB-S');
+begin
+ data:=public.aw_global_overview();baseline:=(data->>'book_millimes')::bigint;
+ if data->>'initial_millimes' is not null then raise exception 'Use dedicated empty-capital QA';end if;
+ begin perform public.aw_global_command(initial_id,'capital',jsonb_build_object('kind','initial','amount_millimes',2000000,'note','test'));raise exception 'unprotected capital accepted';exception when insufficient_privilege then null;end;
+ perform set_config('request.jwt.claims',(claims||jsonb_build_object('session_id','8d010000-0000-4000-8000-000000000001'))::text,true);
+ perform public.aw_global_command(initial_id,'capital',jsonb_build_object('kind','initial','amount_millimes',2000000,'note','test'));
+ perform public.aw_global_command(initial_id,'capital',jsonb_build_object('kind','initial','amount_millimes',2000000,'note','test')); -- idempotent
+ begin perform public.aw_global_command(addition_id,'capital',jsonb_build_object('kind','addition','amount_millimes',500000,'note','test'));raise exception 'reused session accepted';exception when insufficient_privilege then null;end;
+ perform set_config('request.jwt.claims',(claims||jsonb_build_object('session_id','8d010000-0000-4000-8000-000000000002'))::text,true);
+ perform public.aw_global_command(addition_id,'capital',jsonb_build_object('kind','addition','amount_millimes',500000,'note','test'));
+ perform set_config('request.jwt.claims',(claims||jsonb_build_object('session_id','8d010000-0000-4000-8000-000000000003'))::text,true);
+ perform public.aw_global_command(withdraw_id,'capital',jsonb_build_object('kind','withdrawal','amount_millimes',100000,'note','test'));
+ book:=baseline+2400000;
+ if (public.aw_global_overview()->>'book_millimes')::bigint<>book then raise exception 'capital ledger';end if;
+ begin perform public.aw_finance_command(gen_random_uuid(),'fund',jsonb_build_object('amount_millimes',1,'note','bypass'));raise exception 'legacy bypass';exception when insufficient_privilege then null;end;
+ perform public.aw_supplier_save_draft(inv,null,s,'TEST-GLOB',day0,day0,jsonb_build_array(jsonb_build_object('product_id',p,'bottles_per_pack',6,'packs',100,'cost_basis','pack','unit_cost_millimes',10000)),'{}'::jsonb);
+ perform public.aw_supplier_command(cheque,'confirm',jsonb_build_object('invoice_id',inv,'version',1,'payment',jsonb_build_object('amount_millimes',300000,'method','cheque','reference','GLOB-TEST-001','cheque_date',day0,'cheque_due',day0+5)));
+ data:=public.aw_global_overview();
+ if (data->>'book_millimes')::bigint<>book or (data->>'available_millimes')::bigint<>book-300000 or (data->>'reserved_millimes')::bigint<>300000 then raise exception 'cheque reservation: %',data->>'reserved_millimes';end if;
+ perform public.aw_supplier_command(transfer,'pay',jsonb_build_object('invoice_id',inv,'payment',jsonb_build_object('amount_millimes',200000,'method','transfer')));
+ book:=book-200000;
+ if (public.aw_global_overview()->>'book_millimes')::bigint<>book then raise exception 'transfer not deducted';end if;
+ perform public.aw_supplier_command(gen_random_uuid(),'review_cheque',jsonb_build_object('payment_id',cheque,'decision','cleared'));
+ book:=book-300000;
+ data:=public.aw_global_overview();
+ if (data->>'book_millimes')::bigint<>book or (data->>'available_millimes')::bigint<>book or (data->>'reserved_millimes')::bigint<>0 then raise exception 'double deduction';end if;
+ perform public.aw_global_command(cat,'category_add',jsonb_build_object('name','TEST-GLOB-C'));
+ perform public.aw_global_command(expense,'expense',jsonb_build_object('category_id',cat,'amount_millimes',400000,'expense_date',day0,'due_date',day0+7,'recurring',true,'note','test'));
+ perform public.aw_global_command(ep,'expense_pay',jsonb_build_object('expense_id',expense,'payment',jsonb_build_object('amount_millimes',100000,'method','cash')));
+ book:=book-100000;
+ perform public.aw_global_command(echeque,'expense_pay',jsonb_build_object('expense_id',expense,'payment',jsonb_build_object('amount_millimes',150000,'method','cheque','reference','GLOB-TEST-002','cheque_due',day0+3)));
+ data:=public.aw_global_overview();
+ if (data->>'available_millimes')::bigint<>book-150000 then raise exception 'expense reservation';end if;
+ perform public.aw_global_command(gen_random_uuid(),'expense_cheque',jsonb_build_object('payment_id',echeque,'decision','rejected','note','test'));
+ if (public.aw_global_overview()->>'available_millimes')::bigint<>book then raise exception 'rejection failed';end if;
+ begin perform public.aw_global_command(gen_random_uuid(),'expense_pay',jsonb_build_object('expense_id',expense,'payment',jsonb_build_object('amount_millimes',400000,'method','cash')));raise exception 'overpay accepted';exception when invalid_parameter_value then null;end;
+ perform set_config('request.jwt.claims',(claims||jsonb_build_object('session_id','8d010000-0000-4000-8000-000000000004'))::text,true);
+ perform public.aw_global_command(gen_random_uuid(),'reverse',jsonb_build_object('target_kind','expense_payment','target_id',ep,'note','test correction'));
+ book:=book+100000;
+ perform set_config('request.jwt.claims',(claims||jsonb_build_object('session_id','8d010000-0000-4000-8000-000000000005'))::text,true);
+ perform public.aw_global_command(gen_random_uuid(),'reverse',jsonb_build_object('target_kind','supplier_payment','target_id',transfer,'note','test correction'));
+ book:=book+200000;
+ data:=public.aw_global_overview();
+ if (data->>'book_millimes')::bigint<>book or (public.aw_supplier_detail(inv)->>'paid_millimes')::bigint<>300000 then raise exception 'reversal failed';end if;
+ perform set_config('request.jwt.claims',(claims||jsonb_build_object('session_id','8d010000-0000-4000-8000-000000000006'))::text,true);
+ begin perform public.aw_global_command(gen_random_uuid(),'capital',jsonb_build_object('kind','withdrawal','amount_millimes',book+1,'note','test'));raise exception 'insufficient funds accepted';exception when invalid_parameter_value then null;end;
+ perform public.aw_global_command(gen_random_uuid(),'reverse',jsonb_build_object('target_kind','expense','target_id',expense,'note','test correction'));
+ if (select count(*) from jsonb_array_elements(public.aw_global_overview()->'reversals'))<3 then raise exception 'missing audit';end if;
+ -- Driver denied; private table not readable.
+ perform set_config('request.jwt.claim.sub','8d000000-0000-4000-8000-000000000002',true);
+ perform set_config('request.jwt.claims','{"sub":"8d000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+ begin perform public.aw_global_overview();raise exception 'driver overview accepted';exception when insufficient_privilege then null;end;
+ begin perform public.aw_global_command(gen_random_uuid(),'category_add','{"name":"unauthorized"}');raise exception 'driver write accepted';exception when insufficient_privilege then null;end;
+end $$;
+reset role;
+-- Recurrence generated only once per monthly due date. Test with next due <= 30 days.
+update aw_private.global_recurring set next_due=aw_private.finance_day()+1 where category_name='TEST-GLOB-C';
+select aw_private.global_generate();
+select aw_private.global_generate();
+do $$ begin if (select count(*) from aw_private.global_expenses where category_name='TEST-GLOB-C')<>2 then raise exception 'recurrence duplicate / missing';end if;end $$;
+insert into aw_private.push_subscriptions(endpoint,actor_id,p256dh,auth_secret) values ('https://fcm.googleapis.com/fcm/send/awQAGlobalAdmin','8d000000-0000-4000-8000-000000000001',repeat('A',87),repeat('B',22)),('https://fcm.googleapis.com/fcm/send/awQAGlobalDriver','8d000000-0000-4000-8000-000000000002',repeat('A',87),repeat('B',22));
+do $$ declare tok text; jobs jsonb; j jsonb; begin
+ select decrypted_secret into tok from vault.decrypted_secrets where name='aw_push_cron_token';
+ jobs:=aw_private.supplier_push_claim(tok)->'jobs';
+ if not exists(select 1 from jsonb_array_elements(jobs) x where x->>'kind'='expense' and x->>'endpoint'='https://fcm.googleapis.com/fcm/send/awQAGlobalAdmin') then raise exception 'Missing expense reminder';end if;
+ if exists(select 1 from jsonb_array_elements(jobs) x where x->>'endpoint'='https://fcm.googleapis.com/fcm/send/awQAGlobalDriver') then raise exception 'Reminder access leak';end if;
+ for j in select v from jsonb_array_elements(jobs) v where v->>'endpoint'='https://fcm.googleapis.com/fcm/send/awQAGlobalAdmin' loop perform aw_private.supplier_push_ack((j->>'id')::uuid,201);end loop;
+ if exists(select 1 from jsonb_array_elements(aw_private.supplier_push_claim(tok)->'jobs') x where x->>'endpoint'='https://fcm.googleapis.com/fcm/send/awQAGlobalAdmin') then raise exception 'Reminder duplicate';end if;
+end $$;
+select 'PASS global: password session guard, idempotency, unified cash, reservations, no double deduction, reversals, recurring, access, dashboard' result;
+rollback;

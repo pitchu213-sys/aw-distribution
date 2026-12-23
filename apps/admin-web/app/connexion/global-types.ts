@@ -1,0 +1,15 @@
+export type GlobalMetrics={sales_millimes:number;margin_millimes:number;expenses_millimes:number;expenses_paid_millimes:number;loss_millimes:number};
+export type GlobalLocation=GlobalMetrics&{id:string;name:string;kind:"depot"|"truck";cash_millimes:number;stock_millimes:number};
+export type Category={id:string;name:string;active:boolean};
+export type Driver={id:string;name:string;location_id:string|null};
+export type ExpensePayment={id:string;amount_millimes:number;method:"cash"|"transfer"|"cheque";status:"pending"|"cleared"|"rejected";reference:string;cheque_due:string|null;note:string;review_note:string|null;reversed:boolean;has_photo:boolean;created_at:string};
+export type Expense={id:string;category_id:string;category_name:string;amount_millimes:number;expense_date:string;due_date:string|null;location_id:string|null;location_name:string|null;driver_id:string|null;driver_name:string|null;note:string;paid_millimes:number;pending_millimes:number;cancelled_at:string|null;has_photo:boolean;recurring_id:string|null;payments:ExpensePayment[]};
+export type VehicleExpense={id:string;category:string;amount_millimes:number;expense_date:string;location_id:string;location_name:string;driver_name:string;note:string;status:string;posted:boolean;has_photo:boolean;reversed:boolean};
+export type Capital={id:string;kind:"initial"|"addition"|"withdrawal";amount_millimes:number;note:string;actor:string;created_at:string;cancelled_at:string|null};
+export type Recurring={id:string;category_name:string;amount_millimes:number;next_due:string;active:boolean;note:string};
+export type Reversal={id:string;target_kind:string;target_id:string;actor:string;note:string;created_at:string};
+export type Movement={id:string;location_id:string;kind:string;amount_millimes:number;note:string;created_at:string};
+export type Day={day:string;sales:number;margin:number;expenses:number;loss:number;book:number};
+export type GlobalData=GlobalMetrics&{today:string;from:string;to:string;book_millimes:number;reserved_millimes:number;available_millimes:number;truck_cash_millimes:number;pending_handover_millimes:number;stock_millimes:number;customer_debt_millimes:number;supplier_debt_millimes:number;unknown_invoices:number;initial_millimes:number|null;additional_millimes:number;withdrawn_millimes:number;legacy_funds_millimes:number;locations:GlobalLocation[];series:Day[];categories:Category[];drivers:Driver[];capital:Capital[];recurring:Recurring[];expenses:Expense[];vehicle_expenses:VehicleExpense[];reversals:Reversal[];movements:Movement[]};
+export const result=(m:GlobalMetrics)=>m.margin_millimes-m.expenses_millimes-m.loss_millimes;
+export const vehicleNames:Record<string,string>={fuel:"Carburant",repair:"Réparation",vignette:"Vignette",insurance:"Assurance",inspection:"Visite technique",other:"Divers"};

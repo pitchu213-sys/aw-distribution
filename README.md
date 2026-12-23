@@ -43,3 +43,6 @@ Mission 06 : **Caisse & véhicules** dans /connexion : dépenses par camion, rem
 
 ### Mission 07 — Achats et comptes fournisseurs
 Voir [documentation](docs/MISSION-07.md) : réception, lots, paiements fournisseurs, chèques, échéances, bons PDF et analyse optionnelle des photos de facture.
+
+### Mission 08 — Gestion financière
+Dans /connexion : **Tableau de bord**, **Dépenses**, **Paramètres**. Caisse globale unifiée, capital et corrections par confirmation du mot de passe administrateur, chèques réservés, charges et échéances, rapports PDF/XLSX. Voir [documentation](docs/MISSION-08.md). Capital de départ à saisir uniquement si les fonds ne sont pas déjà comptabilisés. Les chiffres de gestion ne constituent pas un bilan fiscal certifié. Les essais physiques restent nécessaires.

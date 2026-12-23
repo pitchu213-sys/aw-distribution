@@ -1,0 +1,28 @@
+// Minimal standards-based XLSX writer. No formula evaluation or untrusted hyperlinks.
+type Cell=string|number|null;
+export type Sheet={name:string;rows:Cell[][]};
+const enc=new TextEncoder(),xml=(s:string)=>s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+function col(n:number){let s="";for(n++;n>0;n=Math.floor((n-1)/26))s=String.fromCharCode(65+(n-1)%26)+s;return s}
+const crc=(b:Uint8Array)=>{let c=0xffffffff;for(const byte of b){c^=byte;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0)}return (c^0xffffffff)>>>0};
+function zip(entries:[string,string][]):Uint8Array{
+ const local:Uint8Array[]=[],central:Uint8Array[]=[];let offset=0,centralSize=0;
+ for(const [name,body] of entries){const n=enc.encode(name),data=enc.encode(body),checksum=crc(data),h=new Uint8Array(30+n.length),v=new DataView(h.buffer);
+ v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint16(6,0x800,true);v.setUint16(12,33,true);v.setUint32(14,checksum,true);v.setUint32(18,data.length,true);v.setUint32(22,data.length,true);v.setUint16(26,n.length,true);h.set(n,30);local.push(h,data);
+ const c=new Uint8Array(46+n.length),cv=new DataView(c.buffer);cv.setUint32(0,0x02014b50,true);cv.setUint16(4,20,true);cv.setUint16(6,20,true);cv.setUint16(8,0x800,true);cv.setUint16(14,33,true);cv.setUint32(16,checksum,true);cv.setUint32(20,data.length,true);cv.setUint32(24,data.length,true);cv.setUint16(28,n.length,true);cv.setUint32(42,offset,true);c.set(n,46);central.push(c);centralSize+=c.length;offset+=h.length+data.length;
+ }
+ const end=new Uint8Array(22),ev=new DataView(end.buffer);ev.setUint32(0,0x06054b50,true);ev.setUint16(8,entries.length,true);ev.setUint16(10,entries.length,true);ev.setUint32(12,centralSize,true);ev.setUint32(16,offset,true);
+ const out=new Uint8Array(offset+centralSize+22);let p=0;for(const b of [...local,...central,end]){out.set(b,p);p+=b.length}return out
+}
+const ns="http://schemas.openxmlformats.org/spreadsheetml/2006/main",rels="http://schemas.openxmlformats.org/package/2006/relationships",office="http://schemas.openxmlformats.org/officeDocument/2006/relationships",head='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+export function reportXlsx(sheets:Sheet[]):Uint8Array{
+ if(!sheets.length||sheets.length>20)throw Error("Invalid workbook");
+ const files:[string,string][]=[
+ ["[Content_Types].xml",head+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+sheets.map((_,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join("")+"</Types>"],
+ ["_rels/.rels",head+'<Relationships xmlns="'+rels+'"><Relationship Id="rId1" Type="'+office+'/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+ ["xl/workbook.xml",head+'<workbook xmlns="'+ns+'" xmlns:r="'+office+'"><sheets>'+sheets.map((s,i)=>'<sheet name="'+xml(s.name.slice(0,31))+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join("")+"</sheets></workbook>"],
+ ["xl/_rels/workbook.xml.rels",head+'<Relationships xmlns="'+rels+'">'+sheets.map((_,i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+office+'/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join("")+'<Relationship Id="rIdStyles" Type="'+office+'/styles" Target="styles.xml"/></Relationships>'],
+ ["xl/styles.xml",head+'<styleSheet xmlns="'+ns+'"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.000"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF087F8C"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>']
+ ];
+ sheets.forEach((s,i)=>{const cols=Math.max(1,...s.rows.map(r=>r.length));const body=s.rows.map((r,j)=>'<row r="'+(j+1)+'">'+r.map((cell,k)=>{const ref=col(k)+(j+1);return typeof cell==="number"&&Number.isFinite(cell)?'<c r="'+ref+'" s="1"><v>'+cell+'</v></c>':'<c r="'+ref+'" t="inlineStr"'+(j===0?' s="2"':'')+'><is><t xml:space="preserve">'+xml(String(cell??""))+'</t></is></c>'}).join("")+"</row>").join("");files.push(["xl/worksheets/sheet"+(i+1)+".xml",head+'<worksheet xmlns="'+ns+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+Array.from({length:cols},(_,k)=>'<col min="'+(k+1)+'" max="'+(k+1)+'" width="'+(k===0?32:24)+'" customWidth="1"/>').join("")+'</cols><sheetData>'+body+'</sheetData></worksheet>'])});
+ return zip(files)
+}

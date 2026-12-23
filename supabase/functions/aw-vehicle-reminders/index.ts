@@ -1,6 +1,6 @@
 // Backend-only web push. No secret is included in this source.
 import webpush from "npm:web-push@3.6.7";
-type Job={id:string;endpoint:string;p256dh:string;auth:string;document_id:string;kind?:"invoice"|"cheque"};
+type Job={id:string;endpoint:string;p256dh:string;auth:string;document_id:string;kind?:"invoice"|"cheque"|"expense"|"expense_cheque"};
 const url=Deno.env.get("SUPABASE_URL")!;
 const key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 function allowed(raw:string):boolean{
@@ -24,7 +24,7 @@ Deno.serve(async(req)=>{
  for(const j of config.jobs){
   let status=400;
   if(allowed(j.endpoint)){
-   try{const res=await webpush.sendNotification({endpoint:j.endpoint,keys:{p256dh:j.p256dh,auth:j.auth}},JSON.stringify({title:"AW Distribution",body:j.kind?"Une échéance fournisseur approche ou a expiré. Consultez Comptes fournisseurs.":"Une échéance véhicule approche ou a expiré. Consultez Mon véhicule.",tag:(j.kind?"aw-supplier-":"aw-vehicle-")+j.document_id}),{TTL:21600,urgency:"normal",timeout:8000,vapidDetails:{subject:url,publicKey:config.public_key,privateKey:config.private_key}});status=res.statusCode;}
+   try{const res=await webpush.sendNotification({endpoint:j.endpoint,keys:{p256dh:j.p256dh,auth:j.auth}},JSON.stringify({title:"AW Distribution",body:j.kind==="expense"||j.kind==="expense_cheque"?"Une échéance de dépense approche ou a expiré. Consultez Dépenses.":j.kind?"Une échéance fournisseur approche ou a expiré. Consultez Comptes fournisseurs.":"Une échéance véhicule approche ou a expiré. Consultez Mon véhicule.",tag:(j.kind==="expense"||j.kind==="expense_cheque"?"aw-expense-":j.kind?"aw-supplier-":"aw-vehicle-")+j.document_id}),{TTL:21600,urgency:"normal",timeout:8000,vapidDetails:{subject:url,publicKey:config.public_key,privateKey:config.private_key}});status=res.statusCode;}
    catch(e){status=Number((e as {statusCode?:number}).statusCode)||503;}
   }
   const ack=await rpc(j.kind?"aw_supplier_push_ack":"aw_push_ack",{p_id:j.id,p_status:status});
