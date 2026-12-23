@@ -4,13 +4,12 @@ import type {SupabaseClient} from "@supabase/supabase-js";
 import {money,amountText,parseAmount,due,available,PaymentForm,RetrySupplier,DocumentPicker,showSupplierPhoto,supplierCommand,type SupplierInvoice,type Lang,type Terms} from "./supplier-common";
 import {receiptPdf,statementPdf,savePdf} from "./supplier-pdf";
 import {PasswordConfirm,type GlobalRequest} from "./global-common";
-import PushSettings from "./push";
 import Icon from "./driver-icons";
 import f from "./finance.module.css";
 type Data={today:string;cash_millimes:number;suppliers:{id:string;name:string}[];invoices:SupplierInvoice[]};
-export default function SupplierAccounts({client,lang}:{client:SupabaseClient;lang:Lang}){
+export default function SupplierAccounts({client,lang,initialInvoice}:{client:SupabaseClient;lang:Lang;initialInvoice?:string}){
  const t=(a:string,b:string)=>lang==="fr"?a:b;
- const [data,setData]=useState<Data|null>(null),[supplier,setSupplier]=useState(""),[from,setFrom]=useState(""),[to,setTo]=useState(""),[selected,setSelected]=useState<string|null>(null),[mode,setMode]=useState<"pay"|"regularize"|null>(null),[status,setStatus]=useState("all"),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[success,setSuccess]=useState(""),[image,setImage]=useState("");
+ const [data,setData]=useState<Data|null>(null),[supplier,setSupplier]=useState(""),[from,setFrom]=useState(""),[to,setTo]=useState(""),[selected,setSelected]=useState<string|null>(initialInvoice??null),[mode,setMode]=useState<"pay"|"regularize"|null>(null),[status,setStatus]=useState("all"),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[success,setSuccess]=useState(""),[image,setImage]=useState("");
  const [correction,setCorrection]=useState<GlobalRequest|null>(null);
  const [reg,setReg]=useState({paid:"0",discount:"0",vat:"0",stamp:"0",due:"",photo:null as string|null});const lock=useRef(false),seq=useRef(0);
  const load=useCallback(async()=>{const n=++seq.current;setLoading(true);try{const r=await client.rpc("aw_supplier_overview",{p_from:from||null,p_to:to||null,p_supplier:supplier||null});if(n!==seq.current)return;if(r.error)throw Error(r.error.message);setData(r.data)}catch(e){if(n===seq.current){setError(e instanceof Error?e.message:"Erreur");setData(null)}}finally{if(n===seq.current)setLoading(false)}},[client,from,to,supplier]);
@@ -50,7 +49,7 @@ export default function SupplierAccounts({client,lang}:{client:SupabaseClient;la
  <h3>{t("Historique des paiements","سجل الخلاص")}</h3>{i.payments.map(p=><div className={f.entry} key={p.id}><div className={f.entryHead}><b>{method(p.method)}</b><strong>{money(p.amount_millimes)}</strong></div><small>{p.payment_date} {p.reference}</small><span className={p.reversed?f.bad:p.status==="cleared"?f.good:p.status==="pending"?f.warn:f.bad}>{p.reversed?t("Annulé","ملغى"):p.status==="cleared"?t("Confirmé","مؤكد"):p.status==="pending"?t("En attente","معلق"):t("Rejeté","مرفوض")}</span>{p.cheque_due&&<small>{t("Échéance : ","الأجل: ")}{p.cheque_due}</small>}{p.note&&<small>{p.note}</small>}{p.review_note&&<small>{p.review_note}</small>}{p.has_photo&&<button className={f.secondary} onClick={()=>void photo(p.id,true)}>{t("Justificatif","الوصـل")}</button>}{p.status==="pending"&&!p.reversed&&<div className={f.buttons}><button className={f.secondary} disabled={busy||!!mode} onClick={()=>void review(p.id,"rejected")}>{t("Rejeté","رفض")}</button><button className={f.primary} disabled={busy||!!mode} onClick={()=>void review(p.id,"cleared")}>{t("Débité","تم الصرف")}</button></div>}{!p.reversed&&p.status!=="rejected"&&<button className={f.secondary} disabled={busy||!!mode||!!correction} onClick={()=>{const reason=window.prompt(t("Motif de correction du règlement","سبب تصحيح الدفع"));if(reason?.trim())setCorrection({id:crypto.randomUUID(),action:"reverse",data:{target_kind:"supplier_payment",target_id:p.id,note:reason.trim()}})}}>{t("Annuler le règlement","إلغاء الدفع")}</button>}{correction?.data.target_id===p.id&&<PasswordConfirm client={client} request={correction} lang={lang} title={t("Annuler le règlement","إلغاء الدفع")} onCancel={()=>setCorrection(null)} onDone={()=>{setCorrection(null);void load()}}/>}</div>)}
  </>}
  </section>)}
- <RetrySupplier client={client} lang={lang} onChanged={()=>{setMode(null);void load()}}/><PushSettings client={client} lang={lang}/>
+ <RetrySupplier client={client} lang={lang} onChanged={()=>{setMode(null);void load()}}/>
  {image&&<div className={f.overlay}><div className={f.sheet}><button className={f.secondary} onClick={()=>setImage("")}>{t("Fermer","إغلاق")}</button><img className={f.fullPhoto} src={image} alt={t("Document","وثيقة")}/></div></div>}
  </div>
 }

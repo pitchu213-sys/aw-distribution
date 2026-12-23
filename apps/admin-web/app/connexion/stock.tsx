@@ -22,10 +22,10 @@ const positive=(v:string)=>/^\d{1,9}$/.test(v)&&Number(v)>0?Number(v):null;
 const nonnegative=(v:string)=>/^\d{1,12}$/.test(v)&&Number.isSafeInteger(Number(v))?Number(v):null;
 const dateText=(v:string)=>new Date(v).toLocaleString("fr-TN",{timeZone:"Africa/Tunis",dateStyle:"short",timeStyle:"short"});
 const lotLabel=(n:number)=>"LOT-"+String(n).padStart(6,"0");
-export default function Stock({client,lang,userId,driverMode=false,initialAction}:{client:SupabaseClient;lang:Lang;userId:string;driverMode?:boolean;initialAction?:"load"}){
+export default function Stock({client,lang,userId,driverMode=false,initialAction,initialTab="stock"}:{client:SupabaseClient;lang:Lang;userId:string;driverMode?:boolean;initialAction?:"load";initialTab?:"stock"|"journal"|"counts"}){
   const t=(fr:string,ar:string)=>lang==="fr"?fr:ar;
   const [data,setData]=useState<Snapshot|null>(null),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState<string|null>(null),[message,setMessage]=useState<string|null>(null);
-  const [tab,setTab]=useState<"stock"|"journal"|"counts">("stock"),[loc,setLoc]=useState(""),[search,setSearch]=useState("");
+  const [tab,setTab]=useState<"stock"|"journal"|"counts">(initialTab),[loc,setLoc]=useState(""),[search,setSearch]=useState("");
   const [move,setMove]=useState<Move|null>(null),[count,setCount]=useState<CountForm|null>(null),[pending,setPending]=useState<Pending|null>(null);
   const [review,setReview]=useState<{kind:"transfer"|"count";id:string;accept:boolean}|null>(null),[savedMove,setSavedMove]=useState<string|null>(null);
   const photos=useProductPhotos(client);const initialOpened=useRef(false);const [moveApproval,setMoveApproval]=useState<Pending|null>(null);

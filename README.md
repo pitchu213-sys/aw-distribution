@@ -46,3 +46,6 @@ Voir [documentation](docs/MISSION-07.md) : réception, lots, paiements fournisse
 
 ### Mission 08 — Gestion financière
 Dans /connexion : **Tableau de bord**, **Dépenses**, **Paramètres**. Caisse globale unifiée, capital et corrections par confirmation du mot de passe administrateur, chèques réservés, charges et échéances, rapports PDF/XLSX. Voir [documentation](docs/MISSION-08.md). Capital de départ à saisir uniquement si les fonds ne sont pas déjà comptabilisés. Les chiffres de gestion ne constituent pas un bilan fiscal certifié. Les essais physiques restent nécessaires.
+
+### Mission 09 — Refonte UX/UI
+Nouvel accueil adaptatif, huit espaces administrateur, navigation mobile et menu ordinateur rétractable, synthèse financière du jour, centre d'alertes et nouvelle page chauffeur. Voir [documentation](docs/MISSION-09-UX.md). Les règles financières et parcours de vente sont préservés; lecture des alertes et archive observée locales à chaque navigateur.

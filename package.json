@@ -2,14 +2,19 @@
   "name": "aw-distribution",
   "version": "0.1.0",
   "private": true,
-  "workspaces": ["apps/*", "packages/*"],
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "dev:web": "npm run dev --workspace @aw/admin-web",
     "dev:mobile": "npm run start --workspace @aw/chauffeur-mobile",
     "build:web": "npm run build --workspace @aw/admin-web",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test --workspace @aw/shared",
+    "test": "npm run test --workspace @aw/shared && npm run test --workspace @aw/admin-web",
     "check": "npm run typecheck && npm test"
   },
-  "engines": {"node": ">=22.13.0"}
+  "engines": {
+    "node": ">=22.13.0"
+  }
 }

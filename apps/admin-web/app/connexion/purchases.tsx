@@ -50,15 +50,15 @@ function AddReference({client,lang,product,disabled,onAdded,label="",code=""}:{c
  }catch(e){setErr(e instanceof Error?e.message:"Erreur")}finally{lock.current=false;setBusy(false)}}
  return <details className={p.line}><summary>{product?t("+ Nouveau produit","+ منتج جديد"):t("+ Nouveau fournisseur","+ مورد جديد")}</summary><div className={s.fields}><label className={s.field}>{t("Code unique","رمز فريد")}<input value={ref} onChange={e=>setRef(e.target.value.toUpperCase())} maxLength={40} disabled={disabled||busy}/></label><label className={s.field}>{t("Nom","الاسم")}<input value={name} onChange={e=>setName(e.target.value)} maxLength={120} disabled={disabled||busy}/></label>{product&&<><label className={s.field}>{t("Marque","العلامة")}<input value={brand} onChange={e=>setBrand(e.target.value)} maxLength={80} disabled={disabled||busy}/></label><label className={s.field}>{t("Contenance (ml)","الحجم (مل)")}<input value={size} onChange={e=>setSize(e.target.value)} inputMode="numeric" disabled={disabled||busy}/></label><label className={s.field}>{t("Bouteilles / pack","قوارير بالحزمة")}<input value={pack} onChange={e=>setPack(e.target.value)} inputMode="numeric" disabled={disabled||busy}/></label><label className={s.field}>{t("Catégorie","الصنف")}<select value={category} onChange={e=>setCategory(e.target.value)} disabled={disabled||busy}><option value="water">{t("Eau","ماء")}</option><option value="soft_drink">{t("Boisson gazeuse","مشروب غازي")}</option><option value="other">{t("Autre","آخر")}</option></select></label></>}</div>{err&&<small className={s.error}>{err}</small>}<button type="button" className={s.secondary} disabled={disabled||busy||!valid} onClick={()=>void add()}>{t("Créer et sélectionner","إنشاء واختيار")}</button>{product&&<small>{t("Les prix de vente et la photo se configurent ensuite dans Produits.","تضبط أسعار البيع والصورة لاحقاً في المنتجات.")}</small>}</details>
 }
-export default function Purchases({client,lang}:{client:SupabaseClient;lang:Lang}){
+export default function Purchases({client,lang,initialTab="invoices",initialNew=false,initialInvoice,embedded=false}:{client:SupabaseClient;lang:Lang;initialTab?:"invoices"|"lots";initialNew?:boolean;initialInvoice?:string;embedded?:boolean}){
   const t=(fr:string,ar:string)=>lang==="fr"?fr:ar;
-  const [tab,setTab]=useState<"invoices"|"lots">("invoices");
+  const [tab,setTab]=useState<"invoices"|"lots">(initialTab);
   const [products,setProducts]=useState<Product[]>([]),[suppliers,setSuppliers]=useState<Supplier[]>([]),[invoices,setInvoices]=useState<Invoice[]>([]),[lots,setLots]=useState<Lot[]>([]);
-  const [draft,setDraft]=useState<Draft|null>(null),[detail,setDetail]=useState<{invoice:Invoice;lines:Line[];financial:SupplierInvoice}|null>(null);
+  const [draft,setDraft]=useState<Draft|null>(()=>initialNew?newDraft():null),[detail,setDetail]=useState<{invoice:Invoice;lines:Line[];financial:SupplierInvoice}|null>(null);
   const [search,setSearch]=useState(""),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState<string|null>(null),[notice,setNotice]=useState<string|null>(null);
   const [cash,setCash]=useState(0),[scanMsg,setScanMsg]=useState(""),[photo,setPhoto]=useState<string|null>(null);
   const [approval,setApproval]=useState<"confirm"|"cancel"|null>(null);
-  const mounted=useRef(true),request=useRef(0),operation=useRef(false);
+  const mounted=useRef(true),request=useRef(0),operation=useRef(false),initialOpened=useRef(false);
   async function load(){
     const seq=++request.current;setLoading(true);
     try{
@@ -75,6 +75,7 @@ export default function Purchases({client,lang}:{client:SupabaseClient;lang:Lang
     finally{if(mounted.current&&seq===request.current)setLoading(false)}
   }
   useEffect(()=>{mounted.current=true;void load();return()=>{mounted.current=false;request.current++}},[client]);
+  useEffect(()=>{if(initialInvoice&&!initialOpened.current&&invoices.length){const invoice=invoices.find(i=>i.id===initialInvoice);if(invoice){initialOpened.current=true;void open(invoice)}}},[initialInvoice,invoices]);
   const allowedProducts=products.filter(x=>x.active),allowedSuppliers=suppliers.filter(x=>x.active);
   function begin(){setScanMsg("");setDraft(newDraft());setDetail(null);setApproval(null);setError(null);setNotice(null)}
   function change<K extends keyof Draft>(key:K,value:Draft[K]){setDraft(d=>d?{...d,[key]:value}:null)}
@@ -161,8 +162,8 @@ export default function Purchases({client,lang}:{client:SupabaseClient;lang:Lang
   const visibleLots=lots.filter(l=>l.purchase_lines&&(lotLabel(l.lot_number)+" "+l.purchase_lines.product_name+" "+l.purchase_lines.product_brand+" "+l.purchase_lines.purchase_invoices?.invoice_reference).toLowerCase().includes(q));
   const switchTab=(next:"invoices"|"lots")=>{setTab(next);setSearch("");setDraft(null);setDetail(null);setApproval(null);setError(null);setNotice(null)};
   return <section className={s.catalogue}>
-    <div className={s.head}><div><h2>{t("Achats et lots","المشتريات والدفعات")}</h2><p>{t("Factures fournisseurs et coût d’origine","فواتير الموردين وتكلفة الشراء الأصلية")}</p></div>{tab==="invoices"&&<button className={s.primary} disabled={busy||loading} onClick={begin}>{t("+ Achat","+ شراء")}</button>}</div>
-    <div className={p.tabs}><button aria-pressed={tab==="invoices"} disabled={busy} onClick={()=>switchTab("invoices")}>{t("Factures","الفواتير")}</button><button aria-pressed={tab==="lots"} disabled={busy} onClick={()=>switchTab("lots")}>{t("Lots d’achat","دفعات الشراء")}</button></div>
+    <div className={s.head}><div><h2>{tab==="lots"?t("Lots d’achat","دفعات الشراء"):initialNew?t("Nouvelle réception","استلام جديد"):t("Factures fournisseurs","فواتير الموردين")}</h2><p>{t("Factures fournisseurs et coût d’origine","فواتير الموردين وتكلفة الشراء الأصلية")}</p></div>{tab==="invoices"&&<button className={s.primary} disabled={busy||loading} onClick={begin}>{t("+ Achat","+ شراء")}</button>}</div>
+    {!embedded&&<div className={p.tabs}><button aria-pressed={tab==="invoices"} disabled={busy} onClick={()=>switchTab("invoices")}>{t("Factures","الفواتير")}</button><button aria-pressed={tab==="lots"} disabled={busy} onClick={()=>switchTab("lots")}>{t("Lots d’achat","دفعات الشراء")}</button></div>}
     <p className={s.notice}>{t("La validation enregistre la réception, les lots, le stock et le règlement de la facture.","التأكيد يسجل الاستلام والدفعات والمخزون وخلاص الفاتورة.")}</p>
     {error&&<div role="alert" className={s.error}>{err}</div>}
     {notice&&<div role="status" className={s.success}>{notice==="saved"?t("Brouillon enregistré.","تم حفظ المسودة."):notice==="confirmed"?t("Achat validé et stock du dépôt crédité.","تم تأكيد الشراء وإضافة الكمية للمستودع."):t("Brouillon annulé.","تم إلغاء المسودة.")}</div>}

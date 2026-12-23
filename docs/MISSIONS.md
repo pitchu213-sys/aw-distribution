@@ -51,3 +51,6 @@ Réception avec règlement atomique, comptes fournisseurs, suivi chèques et éc
 
 ## État Mission 08
 Caisse globale, capital et corrections protégées, dépenses centrales et récurrentes, réservations chèques, tableau de bord et rapports de gestion PDF/XLSX. Voir [Mission 08](MISSION-08.md). Les tests SQL et build sont réussis; confirmation Auth sur téléphone, notifications physiques et recette finale restent à effectuer.
+
+## Mission 09 — Refonte UX/UI (avant recette terrain et documents)
+Organisation hiérarchique et responsive des espaces administrateur et chauffeur, nouvelle synthèse quotidienne et centre de notifications. [Documentation](MISSION-09-UX.md). Aucune migration ni règle métier modifiée. La validation physique des documents et de l'imprimante, les notifications push réelles et la recette finale restent nécessaires.
