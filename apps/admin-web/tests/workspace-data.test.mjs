@@ -22,5 +22,11 @@ test("all primary modules have unique, purposeful routes and bilingual labels",(
  assert.equal(new Set(modules.map(m=>m.section)).size,9);assert.equal(actions.length,new Set(actions.map(a=>a.screen)).size);
  assert.ok(actions.every(a=>a.label.length===2&&a.description.length===2));
  assert.ok(actions.find(a=>a.screen==="capital"));assert.ok(actions.find(a=>a.screen==="supplierAccounts"));assert.ok(actions.find(a=>a.screen==="financialReport"));
- assert.deepEqual(modules.find(m=>m.section==="website").actions.map(a=>a.screen),["webCatalogue","webOffers","webSettings"]);
+ assert.deepEqual(modules.find(m=>m.section==="website").actions.map(a=>a.screen),["webCatalogue","webOffers","webSettings","webOrders","webZones"]);
+});
+
+test("new guest orders create admin action notices without storing customer personal data",()=>{
+ const rows=notices({...emptySnapshot,webOrders:[{id:"order",reference:"WEB-TEST",created_at:"2026-12-26T12:00:00Z",status:"pending"}]},"2026-12-26");
+ const n=rows.find(x=>x.id==="web-order:order");
+ assert.equal(n.detail,"WEB-TEST");assert.deepEqual(n.target,{section:"website",screen:"webOrders",id:"order"});
 });

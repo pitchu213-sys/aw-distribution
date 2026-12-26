@@ -1,7 +1,7 @@
 "use client";
 import {useCallback,useEffect,useState,type FormEvent} from "react";
 import type {SupabaseClient} from "@supabase/supabase-js";
-import {formatVolume,offerColumns,productColumns,safePhoto,settingsColumns,type SiteSettings,type WebsiteOffer,type WebsiteProduct} from "../site/website-data";
+import {formatVolume,parsePublicPrice,publicMoney,offerColumns,productColumns,safePhoto,settingsColumns,type SiteSettings,type WebsiteOffer,type WebsiteProduct} from "../site/website-data";
 import {localDay,type Lang} from "./workspace-data";
 import Icon from "./driver-icons";
 import s from "./website.module.css";
@@ -11,13 +11,14 @@ type Publication=WebsiteProduct&{product_id:string;published:boolean};
 type OfferDraft=Omit<WebsiteOffer,"id"> & {id?:string};
 type Tab="webCatalogue"|"webOffers"|"webSettings";
 const emptyOffer=():OfferDraft=>({title_fr:"",title_ar:"",body_fr:"",body_ar:"",starts_on:null,ends_on:null,published:false});
-type ContentKey=Exclude<keyof SiteSettings,"id"|"catalogue_live"|"individuals_enabled">;
+type ContentKey=Exclude<keyof SiteSettings,"id"|"catalogue_live"|"individuals_enabled"|"orders_enabled">;
 export default function Website({client,lang,tab}:{client:SupabaseClient;lang:Lang;tab:Tab}){
  const t=(fr:string,ar:string)=>lang==="fr"?fr:ar;
  const [settings,setSettings]=useState<SiteSettings|null>(null),[draft,setDraft]=useState<SiteSettings|null>(null);
  const [sources,setSources]=useState<Source[]>([]),[publications,setPublications]=useState<Publication[]>([]),[photos,setPhotos]=useState<Record<string,string>>({});
  const [offers,setOffers]=useState<WebsiteOffer[]>([]),[offer,setOffer]=useState<OfferDraft|null>(null);
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[ok,setOk]=useState(false),[search,setSearch]=useState("");
+ const [priceEdit,setPriceEdit]=useState<{id:string;value:string;name:string}|null>(null);
  const [pending,setPending]=useState<{source:Source;action:"publish"|"withdraw"|"refresh"}|null>(null);
  const load=useCallback(async()=>{
   setLoading(true);setError("");
@@ -70,7 +71,7 @@ export default function Website({client,lang,tab}:{client:SupabaseClient;lang:La
  };
  const saveSettings=(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();if(!draft)return;
   if(!window.confirm(t("Publier ces paramètres sur le site public ?","هل تؤكد نشر هذه الإعدادات في الموقع العمومي؟")))return;
-  const {id,...payload}=draft;void write(async()=>{const result=await client.from("website_settings").update(payload).eq("id",id).select("id");if(result.error||result.data?.length!==1)throw Error("save")})
+  const {id,orders_enabled:ignoredOrders,...payload}=draft;void write(async()=>{const result=await client.from("website_settings").update(payload).eq("id",id).select("id");if(result.error||result.data?.length!==1)throw Error("save")})
  };
  const today=localDay();
  const fields:[ContentKey,string,string,number][]=[["phone","Téléphone / WhatsApp (8 chiffres)","الهاتف / واتساب (8 أرقام)",8],["zones_fr","Zones de livraison (FR)","مناطق التوصيل بالفرنسية",250],["zones_ar","Zones de livraison (AR)","مناطق التوصيل بالعربية",250],["hero_line1_fr","Titre, ligne 1 (FR)","العنوان، السطر 1 (فرنسية)",60],["hero_line2_fr","Titre, ligne 2 (FR)","العنوان، السطر 2 (فرنسية)",80],["hero_desc_fr","Présentation (FR)","التقديم بالفرنسية",400],["hero_line1_ar","Titre, ligne 1 (AR)","العنوان، السطر 1 (عربية)",60],["hero_line2_ar","Titre, ligne 2 (AR)","العنوان، السطر 2 (عربية)",80],["hero_desc_ar","Présentation (AR)","التقديم بالعربية",400]];
@@ -86,6 +87,7 @@ export default function Website({client,lang,tab}:{client:SupabaseClient;lang:La
     <label className={s.field}><span>{t("Rechercher un produit","ابحث عن منتج")}</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder={t("Marque ou désignation","العلامة أو التسمية")}/></label>
     <div className={s.grid}>{sources.filter(p=>(p.brand+" "+p.name).toLowerCase().includes(search.toLowerCase())).map(p=>{const pub=publication(p.id);const photo=safePhoto(photos[p.id]);const changed=pub?.published&&(pub.brand!==p.brand||pub.name!==p.name||pub.size_ml!==p.size_ml||pub.bottles_per_pack!==p.bottles_per_pack||pub.image_data!==photo);return <article className={s.product} key={p.id}>
     <div className={s.photo}>{photo?<img src={photo} alt={p.name} loading="lazy"/>:<Icon name="package" size={42}/>}</div><div className={s.productBody}><span className={s.brand}>{p.brand}</span><h3>{p.name}</h3><p>{formatVolume(p.size_ml)} · {p.bottles_per_pack} {t("bouteilles / pack","قارورة / باك")}</p><span className={s.badge} data-live={pub?.published===true}>{!p.active?t("Archivé","مؤرشف"):pub?.published?changed?t("À actualiser","يتطلب تحديثاً"):settings?.catalogue_live?t("Publié","منشور"):t("Prêt à publier","جاهز للنشر"):t("Non publié","غير منشور")}</span>
+    {pub?.published&&<div className={s.priceRow}><span>{pub.public_price_millimes!=null?publicMoney(pub.public_price_millimes)+t(" / pack"," / باك"):t("Prix masqué","السعر مخفي")}</span><button type="button" className={s.outline} disabled={disabled} onClick={()=>setPriceEdit({id:pub.id,value:pub.public_price_millimes==null?"":(pub.public_price_millimes/1000).toFixed(3),name:p.name})}>{t("Prix public","السعر العمومي")}</button></div>}
     {pub?.published?<div className={s.actions}><button type="button" className={s.outline} disabled={disabled||!p.active} onClick={()=>setPending({source:p,action:"refresh"})}>{t("Actualiser la fiche","تحديث البطاقة")}</button><button type="button" className={s.danger} disabled={disabled} onClick={()=>setPending({source:p,action:"withdraw"})}>{t("Retirer","سحب النشر")}</button></div>:<button className={s.primary} type="button" disabled={disabled||!p.active} onClick={()=>setPending({source:p,action:"publish"})}>{t("Publier","نشر")}</button>}</div></article>})}</div>
     {!sources.length&&<p className={s.empty}>{t("Ajoutez d’abord des produits dans Stock → Produits & tarifs.","أضف منتجات أولاً في المخزون ← المنتجات والأسعار.")}</p>}
    </>}
@@ -107,6 +109,7 @@ export default function Website({client,lang,tab}:{client:SupabaseClient;lang:La
     <button className={s.primary} type="submit" disabled={disabled}>{t("Enregistrer et publier","حفظ ونشر")}</button>
    </form>}
   </>}
-  {pending&&<div className={s.overlay} role="presentation"><section role="dialog" aria-modal="true" aria-labelledby="confirm-website" className={s.modal}><h3 id="confirm-website">{pending.action==="withdraw"?t("Retirer du site ?","سحب المنتج من الموقع؟"):t("Confirmer la fiche publique","تأكيد بطاقة المنتج العمومية")}</h3>{pending.action!=="withdraw"&&safePhoto(photos[pending.source.id])&&<img src={safePhoto(photos[pending.source.id])!} alt={pending.source.name}/>}<strong>{pending.source.brand} · {pending.source.name}</strong><p>{formatVolume(pending.source.size_ml)} · {pending.source.bottles_per_pack} {t("bouteilles / pack","قارورة / باك")}</p><p>{t("Cette action ne modifie ni le stock ni les tarifs.","هذه العملية لا تغير المخزون ولا الأسعار.")}</p><div className={s.actions}><button className={s.primary} type="button" onClick={confirmProduct}>{t("Confirmer","تأكيد")}</button><button className={s.outline} type="button" onClick={()=>setPending(null)}>{t("Annuler","إلغاء")}</button></div></section></div>}
+  {priceEdit&&<div className={s.overlay}><form role="dialog" aria-modal="true" className={s.modal} onSubmit={e=>{e.preventDefault();const value=parsePublicPrice(priceEdit.value);if(value===undefined){setError("price");return}if(!window.confirm(t("Confirmer le prix public ?","هل تؤكد السعر العمومي؟")))return;const id=priceEdit.id;setPriceEdit(null);void write(async()=>{const r=await client.from("website_products").update({public_price_millimes:value}).eq("id",id).select("id");if(r.error||r.data?.length!==1)throw Error("save")})}}><h3>{t("Prix public du pack","السعر العمومي للباك")}</h3><strong>{priceEdit.name}</strong><p>{t("Indépendant des tarifs de vente internes. Laissez vide pour masquer le prix.","مستقل عن الأسعار الداخلية. اتركه فارغاً لإخفاء السعر.")}</p><label className={s.field}><span>{t("Prix en DT (facultatif)","السعر بالدينار (اختياري)")}</span><input inputMode="decimal" maxLength={10} value={priceEdit.value} onChange={e=>setPriceEdit({...priceEdit,value:e.target.value})}/></label>{error==="price"&&<p className={s.error}>{t("Prix invalide.","السعر غير صالح.")}</p>}<div className={s.actions}><button className={s.primary} type="submit">{t("Enregistrer","حفظ")}</button><button type="button" className={s.outline} onClick={()=>{setPriceEdit(null);setError("")}}>{t("Annuler","إلغاء")}</button></div></form></div>}
+    {pending&&<div className={s.overlay} role="presentation"><section role="dialog" aria-modal="true" aria-labelledby="confirm-website" className={s.modal}><h3 id="confirm-website">{pending.action==="withdraw"?t("Retirer du site ?","سحب المنتج من الموقع؟"):t("Confirmer la fiche publique","تأكيد بطاقة المنتج العمومية")}</h3>{pending.action!=="withdraw"&&safePhoto(photos[pending.source.id])&&<img src={safePhoto(photos[pending.source.id])!} alt={pending.source.name}/>}<strong>{pending.source.brand} · {pending.source.name}</strong><p>{formatVolume(pending.source.size_ml)} · {pending.source.bottles_per_pack} {t("bouteilles / pack","قارورة / باك")}</p><p>{t("Cette action ne modifie ni le stock ni les tarifs.","هذه العملية لا تغير المخزون ولا الأسعار.")}</p><div className={s.actions}><button className={s.primary} type="button" onClick={confirmProduct}>{t("Confirmer","تأكيد")}</button><button className={s.outline} type="button" onClick={()=>setPending(null)}>{t("Annuler","إلغاء")}</button></div></section></div>}
  </section>
 }

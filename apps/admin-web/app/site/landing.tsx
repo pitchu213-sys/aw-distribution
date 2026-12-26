@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import {formatVolume,publicWebsiteClient,readPublicWebsite,safePhoto,type SiteSettings,type WebsiteOffer,type WebsiteProduct} from "./website-data";
+import GuestCheckout from "./guest-checkout";
+import {formatVolume,publicMoney,publicWebsiteClient,readPublicWebsite,safePhoto,type SiteSettings,type WebsiteOffer,type WebsiteProduct,type DeliveryZone,type OrderReceipt} from "./website-data";
 
 type Lang = "fr" | "ar";
 type Audience = "pro" | "home";
-type Brand = { id: string; name: string; ar: string; color: string; ink: string; image?: string; brand?:string; format?:string; pack?:number };
+type Brand = { id: string; name: string; ar: string; color: string; ink: string; image?: string; brand?:string; format?:string; pack?:number;price?:number|null };
 
 // Public, intentionally limited preview catalogue. Never import internal stock or tariffs.
 const previewBrands: Brand[] = [
@@ -20,6 +21,9 @@ type Cart = Record<string, number>;
 export default function Landing() {
   const [config,setConfig]=useState<SiteSettings|null>(null);
   const [products,setProducts]=useState<WebsiteProduct[]>([]);
+  const [deliveryZones,setDeliveryZones]=useState<DeliveryZone[]>([]);
+  const [submitting,setSubmitting]=useState(false);
+  const [receipt,setReceipt]=useState<OrderReceipt|null>(null);
   const [offers,setOffers]=useState<WebsiteOffer[]>([]);
   const [catalogueStatus,setCatalogueStatus]=useState<"loading"|"ready"|"unavailable">("loading");
   const [attempt,setAttempt]=useState(0);
@@ -35,15 +39,16 @@ export default function Landing() {
   const site = useRef<HTMLDivElement>(null);
   const t = (fr: string, ar: string) => lang === "fr" ? fr : ar;
   const realCatalogue=config?.catalogue_live===true;
+  const ordersEnabled=config?.orders_enabled===true;
   const individuals=config?.individuals_enabled!==false;
   const homeAllowed=individuals&&audience==="home";
   const localPhone=config?.phone??"29925591";
   const phone="216"+localPhone;
   const phoneDisplay=localPhone.replace(/^(\d{2})(\d{3})(\d{3})$/,"$1 $2 $3");
   const wa=(message:string)=>"https://wa.me/"+phone+"?text="+encodeURIComponent(message);
-  const zones=config?t(config.zones_fr,config.zones_ar):t("Ezzahra, Ben Arous","الزهراء، بن عروس");
+  const zones=ordersEnabled?(deliveryZones.map(z=>t(z.name_fr,z.name_ar)).join(" · ")||t("Zones à confirmer","مناطق للتأكيد")):config?t(config.zones_fr,config.zones_ar):t("Ezzahra, Ben Arous","الزهراء، بن عروس");
   const brands:Brand[]=catalogueStatus!=="ready"?[]:realCatalogue?products.map((p,i)=>({
-    id:p.id,name:p.name,ar:p.name,brand:p.brand,format:formatVolume(p.size_ml),pack:p.bottles_per_pack,
+    id:p.id,name:p.name,ar:p.name,brand:p.brand,format:formatVolume(p.size_ml),pack:p.bottles_per_pack,price:p.public_price_millimes,
     color:previewBrands[i%previewBrands.length].color,ink:previewBrands[i%previewBrands.length].ink,image:safePhoto(p.image_data)??undefined
   })):previewBrands;
   const productLabel=(b:Brand)=>[b.brand&&b.brand!==b.name?b.brand:null,b.name,b.format,b.pack?b.pack+" "+t("bouteilles / pack","قارورة / باك"):null].filter(Boolean).join(" · ");
@@ -54,7 +59,7 @@ export default function Landing() {
     let active=true;setCatalogueStatus("loading");
     const client=publicWebsiteClient();
     if(!client){setCatalogueStatus("unavailable");return}
-    void readPublicWebsite(client).then(data=>{if(active){setConfig(data.settings);setProducts(data.products);setOffers(data.offers);setCatalogueStatus("ready");if(!data.settings.individuals_enabled)setAudience("pro")}}).catch(()=>{if(active){setProducts([]);setOffers([]);setCatalogueStatus("unavailable")}});
+    void readPublicWebsite(client).then(data=>{if(active){setConfig(data.settings);setProducts(data.products);setOffers(data.offers);setDeliveryZones(data.zones);setCatalogueStatus("ready");if(!data.settings.individuals_enabled)setAudience("pro")}}).catch(()=>{if(active){setProducts([]);setOffers([]);setDeliveryZones([]);setCatalogueStatus("unavailable")}});
     return ()=>{active=false};
   },[attempt]);
   const contact = wa(t("Bonjour AW Distribution, je souhaite obtenir des renseignements sur vos produits et services.", "مرحبا AW Distribution، أود الاستفسار عن منتجاتكم وخدماتكم."));
@@ -98,7 +103,8 @@ export default function Landing() {
     };
   }, [query, lang, catalogueStatus, offers.length]);
   function change(id: string, delta: number) {
-    setCart(old => ({...old, [id]: Math.max(0, Math.min(9999, (old[id] ?? 0) + delta))}));
+    if(submitting)return;
+    setReceipt(null);setCart(old => ({...old, [id]: Math.max(0, Math.min(9999, (old[id] ?? 0) + delta))}));
   }
   function chooseAudience(value: Audience) {
     setAudience(value==="home"&&!individuals?"pro":value);
@@ -163,6 +169,7 @@ export default function Landing() {
                   {b.image ? <img src={b.image} alt={b.name}/> : <div className="aw-brand-type"><b>{b.brand??b.name}</b><small>{b.format??b.ar}</small></div>}
                 </div>
                 <div className="aw-product-info"><h3>{b.name}</h3><p>{b.format?((b.brand&&b.brand!==b.name?b.brand+" · ":"")+b.format+" · "+b.pack+" "+t("bouteilles / pack","قارورة / باك")):t("Eau conditionnée en packs","مياه معبأة بالباكات")}</p>
+                  {realCatalogue&&<div className="aw-price">{b.price!=null?<><strong>{publicMoney(b.price)}</strong><small>{t(" / pack · indicatif"," / باك · تقديري")}</small></>:<small>{t("Prix sur demande","السعر عند الطلب")}</small>}</div>}
                   {(cart[b.id] ?? 0) > 0 ?
                     <div className="aw-quantity" aria-label={t("Quantité de packs","عدد الباكات")}><button type="button" aria-label={t("Retirer un pack","احذف باك")} onClick={()=>change(b.id,-1)}>−</button><strong>{cart[b.id]} {t("pack(s)","باك")}</strong><button type="button" aria-label={t("Ajouter un pack","أضف باك")} onClick={()=>change(b.id,1)}>+</button></div>
                     : <button type="button" className="aw-add" onClick={()=>change(b.id,1)}>{t("Ajouter","أضف")} <span aria-hidden>+</span></button>}
@@ -221,12 +228,13 @@ export default function Landing() {
         <div className="aw-cart-panel">
           <div className="aw-cart-head"><div><div className="aw-eyebrow"><span/>{t("Catalogue","الكتالوج")}</div><h2 id="aw-cart-title">{t("Ma demande","طلبي")}</h2></div><button type="button" className="aw-close" onClick={()=>setCartOpen(false)} aria-label={t("Fermer","إغلاق")}>✕</button></div>
           <p>{t("Les prix et la livraison seront confirmés par AW Distribution. Aucun paiement en ligne.", "يتم تأكيد الأسعار والتوصيل من طرف AW Distribution. لا يوجد دفع إلكتروني.")}</p>
-          <div className="aw-audience" aria-label={t("Profil du client","نوع الحريف")}>{(individuals?(["pro","home"] as const):(["pro"] as const)).map(a=><button key={a} type="button" aria-pressed={audience===a} className={audience===a?"selected":""} onClick={()=>setAudience(a)}>{a==="pro" ? t("Professionnel","مهني") : t("Particulier","فرد")}</button>)}</div>
-          {chosen.length===0 ? <div className="aw-empty-cart"><h3>{t("Votre demande est vide.","طلبك فارغ.")}</h3><p>{t("Ajoutez des marques depuis le catalogue.","أضف علامات من الكتالوج.")}</p><button className="aw-btn aw-btn-dark" onClick={()=>setCartOpen(false)}>{t("Continuer","متابعة")}</button></div> :
+          <div className="aw-audience" aria-label={t("Profil du client","نوع الحريف")}>{(individuals?(["pro","home"] as const):(["pro"] as const)).map(a=><button key={a} type="button" aria-pressed={audience===a} className={audience===a?"selected":""} disabled={submitting} onClick={()=>setAudience(a)}>{a==="pro" ? t("Professionnel","مهني") : t("Particulier","فرد")}</button>)}</div>
+          {receipt?<div className="aw-order-receipt" role="status"><div className="aw-receipt-check">✓</div><h3>{t("Demande reçue !","تم استلام طلبك!")}</h3><p>{t("Nous vous contacterons pour confirmer le prix et la livraison.","سنتواصل معك لتأكيد السعر والتوصيل.")}</p><span>{t("Référence à conserver","احتفظ بمرجع الطلب")}</span><strong dir="ltr">{receipt.reference}</strong><p>{receipt.total_packs} {t("packs · Livraison gratuite","باك · التوصيل مجاني")} · {receipt.indicative_total_millimes===null?t("Prix à confirmer","السعر للتأكيد"):publicMoney(receipt.indicative_total_millimes)}</p><button className="aw-btn aw-btn-dark" type="button" onClick={()=>{setReceipt(null);setCartOpen(false)}}>{t("Terminer","إنهاء")}</button></div>:chosen.length===0 ? <div className="aw-empty-cart"><h3>{t("Votre demande est vide.","طلبك فارغ.")}</h3><p>{t("Ajoutez des marques depuis le catalogue.","أضف علامات من الكتالوج.")}</p><button className="aw-btn aw-btn-dark" onClick={()=>setCartOpen(false)}>{t("Continuer","متابعة")}</button></div> :
             <><div className="aw-cart-items">{chosen.map(b=><div className="aw-cart-item" key={b.id}><div className="aw-mini" style={{background:b.color,color:b.ink}}>{b.name.slice(0,1)}</div><strong>{productLabel(b)}</strong><div className="aw-quantity"><button onClick={()=>change(b.id,-1)} type="button" aria-label={t("Diminuer","إنقاص")+" "+b.name}>−</button><strong>{cart[b.id]}</strong><button onClick={()=>change(b.id,1)} type="button" aria-label={t("Augmenter","زيادة")+" "+b.name}>+</button></div></div>)}</div><div className="aw-cart-total"><span>{t("Total des packs","مجموع الباكات")}</span><strong>{count}</strong></div>
-              <label className="aw-field">{t("Votre zone (facultatif)","منطقتك (اختياري)")}<input value={area} onChange={e=>setArea(e.target.value)} maxLength={100} placeholder={t("Ex. Ezzahra","مثال: الزهراء")}/></label>
+              {ordersEnabled&&realCatalogue?<GuestCheckout lang={lang} audience={homeAllowed?"home":"pro"} zones={deliveryZones} lines={chosen.map(b=>({id:b.id,quantity:cart[b.id],price:b.price??null}))} onBusy={setSubmitting} onSuccess={r=>{setReceipt(r);setCart({})}}/>:ordersEnabled?<p className="aw-order-warning">{t("Le catalogue réel est indisponible temporairement.","الكتالوج الحقيقي غير متاح مؤقتاً.")}</p>:<><label className="aw-field">{t("Votre zone (facultatif)","منطقتك (اختياري)")}<input value={area} onChange={e=>setArea(e.target.value)} maxLength={100} placeholder={t("Ex. Ezzahra","مثال: الزهراء")}/></label>
               <label className="aw-field">{t("Formats et précisions (facultatif)","الأحجام والتفاصيل (اختياري)")}<textarea value={details} onChange={e=>setDetails(e.target.value)} maxLength={500} rows={3} placeholder={t("Indiquez les formats souhaités…","اذكر الأحجام المطلوبة…")}/></label>
-              <a className="aw-btn aw-btn-whatsapp" href={wa(quoteMessage)} target="_blank" rel="noopener noreferrer">{t("Envoyer via WhatsApp","أرسل عبر واتساب")} ↗</a>
+              <a className="aw-btn aw-btn-whatsapp" href={wa(quoteMessage)} target="_blank" rel="noopener noreferrer">{t("Envoyer via WhatsApp","أرسل عبر واتساب")} ↗</a></>}
+              {ordersEnabled&&<a href={contact} className="aw-contact-secondary" target="_blank" rel="noopener noreferrer">{t("Une question ? Contactez-nous sur WhatsApp","للاستفسار تواصل معنا عبر واتساب")} ↗</a>}
             </>}
         </div>
       </dialog>

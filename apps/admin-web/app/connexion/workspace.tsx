@@ -6,6 +6,7 @@ import {formatMoney} from "@aw/shared";
 import Icon from "./driver-icons";
 import Catalogue from "./catalogue";
 import Website from "./website";
+import WebsiteOrders from "./website-orders";
 import Purchases from "./purchases";
 import Stock from "./stock";
 import Commercial from "./commercial";
@@ -42,7 +43,7 @@ export default function Workspace({client,identity,lang,onLanguage,onSignOut,onR
  const serial=++seq.current;setLoading(true);const day=localDay();const tasks=[
   ["global",client.rpc("aw_global_overview",{p_from:day.slice(0,7)+"-01",p_to:day})],
   ["stock",client.rpc("aw_stock_overview")],["fleet",client.rpc("aw_finance_overview",{p_month:null})],
-  ["customers",client.rpc("aw_commercial_overview",{p_customer:null})],["supplier",client.rpc("aw_supplier_overview",{p_from:null,p_to:null,p_supplier:null})]
+  ["customers",client.rpc("aw_commercial_overview",{p_customer:null})],["supplier",client.rpc("aw_supplier_overview",{p_from:null,p_to:null,p_supplier:null})],["webOrders",client.from("website_orders").select("id,reference,created_at,status").eq("status","pending").order("created_at",{ascending:false}).limit(50)]
  ] as const;
  const results=await Promise.allSettled(tasks.map(x=>x[1]));if(!active.current||serial!==seq.current)return;
  const next={...emptySnapshot};const problems:string[]=[];
@@ -103,6 +104,7 @@ export default function Workspace({client,identity,lang,onLanguage,onSignOut,onR
  case "expenses":return <GlobalFinance client={client} lang={lang} tab="expenses"/>;
  case "capital":return <GlobalFinance client={client} lang={lang} tab="settings"/>;
  case "financialReport":return <GlobalFinance client={client} lang={lang} tab="dashboard"/>;
+ case "webOrders":case "webZones":return <WebsiteOrders client={client} lang={lang} tab={screen} initialOrder={dest.id} key={screen+":"+String(dest.id??"")}/>;
  case "webCatalogue":case "webOffers":case "webSettings":return <Website client={client} lang={lang} tab={screen} key={screen}/>;
  case "notificationSettings":return <PushSettings client={client} lang={lang}/>;
  case "access":return <section className={w.panel}><h2>{identity.profile.display_name}</h2><p>{identity.profile.username} · {t("Administrateur","مدير")}</p><h3 className={w.spaced}>{t("Camions autorisés","الشاحنات المسموحة")}</h3>{identity.trucks.map(truck=><div className={old.truck} key={truck.id}><Icon name="truck"/><div><strong>{truck.name}</strong><small>{truck.code}</small></div><span className={old.role}>{truck.active?t("Actif","نشطة"):t("Inactif","غير نشطة")}</span></div>)}<h3 className={w.spaced}>{t("Emplacements autorisés","المواقع المسموحة")}</h3><div className={old.locations}>{identity.locations.map(l=><div key={l.id}><strong>{l.name}</strong><small>{l.code}</small></div>)}</div><p className={old.checked}>{t("Dernier contrôle","آخر تحقق")}: {checkedAt.toLocaleTimeString(lang==="fr"?"fr-TN":"ar-TN",{timeZone:"Africa/Tunis"})}</p><div className={old.actions}><button className={old.primary} onClick={onRefresh}>{t("Actualiser les accès","تحديث الصلاحيات")}</button><button className={old.secondary} onClick={onSignOut}>{t("Se déconnecter","خروج")}</button></div></section>;
