@@ -11,7 +11,7 @@ type Publication=WebsiteProduct&{product_id:string;published:boolean};
 type OfferDraft=Omit<WebsiteOffer,"id"> & {id?:string};
 type Tab="webCatalogue"|"webOffers"|"webSettings";
 const emptyOffer=():OfferDraft=>({title_fr:"",title_ar:"",body_fr:"",body_ar:"",starts_on:null,ends_on:null,published:false});
-type ContentKey=Exclude<keyof SiteSettings,"id"|"catalogue_live"|"individuals_enabled"|"orders_enabled">;
+type ContentKey=Exclude<keyof SiteSettings,"id"|"catalogue_live"|"individuals_enabled"|"orders_enabled"|"customer_accounts_enabled">;
 export default function Website({client,lang,tab}:{client:SupabaseClient;lang:Lang;tab:Tab}){
  const t=(fr:string,ar:string)=>lang==="fr"?fr:ar;
  const [settings,setSettings]=useState<SiteSettings|null>(null),[draft,setDraft]=useState<SiteSettings|null>(null);
@@ -71,7 +71,7 @@ export default function Website({client,lang,tab}:{client:SupabaseClient;lang:La
  };
  const saveSettings=(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();if(!draft)return;
   if(!window.confirm(t("Publier ces paramètres sur le site public ?","هل تؤكد نشر هذه الإعدادات في الموقع العمومي؟")))return;
-  const {id,orders_enabled:ignoredOrders,...payload}=draft;void write(async()=>{const result=await client.from("website_settings").update(payload).eq("id",id).select("id");if(result.error||result.data?.length!==1)throw Error("save")})
+  const {id,orders_enabled:ignoredOrders,customer_accounts_enabled:ignoredAccounts,...payload}=draft;void write(async()=>{const result=await client.from("website_settings").update(payload).eq("id",id).select("id");if(result.error||result.data?.length!==1)throw Error("save")})
  };
  const today=localDay();
  const fields:[ContentKey,string,string,number][]=[["phone","Téléphone / WhatsApp (8 chiffres)","الهاتف / واتساب (8 أرقام)",8],["zones_fr","Zones de livraison (FR)","مناطق التوصيل بالفرنسية",250],["zones_ar","Zones de livraison (AR)","مناطق التوصيل بالعربية",250],["hero_line1_fr","Titre, ligne 1 (FR)","العنوان، السطر 1 (فرنسية)",60],["hero_line2_fr","Titre, ligne 2 (FR)","العنوان، السطر 2 (فرنسية)",80],["hero_desc_fr","Présentation (FR)","التقديم بالفرنسية",400],["hero_line1_ar","Titre, ligne 1 (AR)","العنوان، السطر 1 (عربية)",60],["hero_line2_ar","Titre, ligne 2 (AR)","العنوان، السطر 2 (عربية)",80],["hero_desc_ar","Présentation (AR)","التقديم بالعربية",400]];

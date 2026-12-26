@@ -46,3 +46,8 @@ test("guest intake uses a single bounded RPC, not table writes or client supplie
  assert.equal(seen.name,"website_submit_order");assert.deepEqual(seen.args,payload);assert.equal(result.total_packs,4);
  await assert.rejects(submitGuestOrder({rpc(){return Promise.resolve({error:{message:"ORDER_MINIMUM"}})}},payload),/ORDER_MINIMUM/);
 });
+test("tracked guest intake forwards only the private token and request snapshot",async()=>{
+ const token="a".repeat(64),payload={p_request_id:"request",p_name:"QA",p_phone:"00000000",p_audience:"pro",p_zone_id:"zone",p_address:"QA address",p_notes:"",p_requested_date:null,p_items:[{id:"listing",quantity:4}]};let seen;
+ const r=await submitGuestOrder({rpc(name,args){seen={name,args};return Promise.resolve({data:{reference:"WEB-1234567890ABCDEF",total_packs:4,indicative_total_millimes:16800}})}},payload,token);
+ assert.equal(seen.name,"website_submit_order_tracking");assert.deepEqual(seen.args,{...payload,p_tracking_token:token});assert.equal(r.tracking_token,token);
+});

@@ -7,6 +7,7 @@ import Icon from "./driver-icons";
 import Catalogue from "./catalogue";
 import Website from "./website";
 import WebsiteOrders from "./website-orders";
+import WebsiteCustomers from "./website-customers";
 import Purchases from "./purchases";
 import Stock from "./stock";
 import Commercial from "./commercial";
@@ -104,6 +105,7 @@ export default function Workspace({client,identity,lang,onLanguage,onSignOut,onR
  case "expenses":return <GlobalFinance client={client} lang={lang} tab="expenses"/>;
  case "capital":return <GlobalFinance client={client} lang={lang} tab="settings"/>;
  case "financialReport":return <GlobalFinance client={client} lang={lang} tab="dashboard"/>;
+ case "webCustomers":return <WebsiteCustomers client={client} lang={lang}/>;
  case "webOrders":case "webZones":return <WebsiteOrders client={client} lang={lang} tab={screen} initialOrder={dest.id} key={screen+":"+String(dest.id??"")}/>;
  case "webCatalogue":case "webOffers":case "webSettings":return <Website client={client} lang={lang} tab={screen} key={screen}/>;
  case "notificationSettings":return <PushSettings client={client} lang={lang}/>;
