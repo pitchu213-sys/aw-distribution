@@ -19,7 +19,8 @@ test("notice priorities, overdue vs pending, reservations, scoped deep links",()
 });
 test("all primary modules have unique, purposeful routes and bilingual labels",()=>{
  const actions=modules.flatMap(m=>m.actions);
- assert.equal(new Set(modules.map(m=>m.section)).size,8);assert.equal(actions.length,new Set(actions.map(a=>a.screen)).size);
+ assert.equal(new Set(modules.map(m=>m.section)).size,9);assert.equal(actions.length,new Set(actions.map(a=>a.screen)).size);
  assert.ok(actions.every(a=>a.label.length===2&&a.description.length===2));
  assert.ok(actions.find(a=>a.screen==="capital"));assert.ok(actions.find(a=>a.screen==="supplierAccounts"));assert.ok(actions.find(a=>a.screen==="financialReport"));
+ assert.deepEqual(modules.find(m=>m.section==="website").actions.map(a=>a.screen),["webCatalogue","webOffers","webSettings"]);
 });

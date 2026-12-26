@@ -1,24 +1,28 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import {formatVolume,publicWebsiteClient,readPublicWebsite,safePhoto,type SiteSettings,type WebsiteOffer,type WebsiteProduct} from "./website-data";
 
 type Lang = "fr" | "ar";
 type Audience = "pro" | "home";
-type Brand = { id: string; name: string; ar: string; color: string; ink: string; image?: string };
+type Brand = { id: string; name: string; ar: string; color: string; ink: string; image?: string; brand?:string; format?:string; pack?:number };
 
 // Public, intentionally limited preview catalogue. Never import internal stock or tariffs.
-const brands: Brand[] = [
+const previewBrands: Brand[] = [
   { id: "marwa", name: "Marwa", ar: "مروى", color: "#e0edf7", ink: "#1a4e7a" },
   { id: "meliti", name: "Meliti", ar: "مليتي", color: "#e4f2ec", ink: "#1c6956" },
   { id: "tijen", name: "Tijen", ar: "تيجان", color: "#f3eadc", ink: "#826741" },
   { id: "jannet", name: "Jannet", ar: "جنات", color: "#e1eff7", ink: "#2b6584" },
 ];
-const phoneDisplay = "29 925 591";
-const phone = "21629925591";
-const wa = (message: string) => "https://wa.me/" + phone + "?text=" + encodeURIComponent(message);
+
 
 type Cart = Record<string, number>;
 export default function Landing() {
+  const [config,setConfig]=useState<SiteSettings|null>(null);
+  const [products,setProducts]=useState<WebsiteProduct[]>([]);
+  const [offers,setOffers]=useState<WebsiteOffer[]>([]);
+  const [catalogueStatus,setCatalogueStatus]=useState<"loading"|"ready"|"unavailable">("loading");
+  const [attempt,setAttempt]=useState(0);
   const [lang, setLang] = useState<Lang>("fr");
   const [audience, setAudience] = useState<Audience>("pro");
   const [cart, setCart] = useState<Cart>({});
@@ -30,14 +34,34 @@ export default function Landing() {
   const dialog = useRef<HTMLDialogElement>(null);
   const site = useRef<HTMLDivElement>(null);
   const t = (fr: string, ar: string) => lang === "fr" ? fr : ar;
-  const count = Object.values(cart).reduce((sum, n) => sum + n, 0);
+  const realCatalogue=config?.catalogue_live===true;
+  const individuals=config?.individuals_enabled!==false;
+  const homeAllowed=individuals&&audience==="home";
+  const localPhone=config?.phone??"29925591";
+  const phone="216"+localPhone;
+  const phoneDisplay=localPhone.replace(/^(\d{2})(\d{3})(\d{3})$/,"$1 $2 $3");
+  const wa=(message:string)=>"https://wa.me/"+phone+"?text="+encodeURIComponent(message);
+  const zones=config?t(config.zones_fr,config.zones_ar):t("Ezzahra, Ben Arous","الزهراء، بن عروس");
+  const brands:Brand[]=catalogueStatus!=="ready"?[]:realCatalogue?products.map((p,i)=>({
+    id:p.id,name:p.name,ar:p.name,brand:p.brand,format:formatVolume(p.size_ml),pack:p.bottles_per_pack,
+    color:previewBrands[i%previewBrands.length].color,ink:previewBrands[i%previewBrands.length].ink,image:safePhoto(p.image_data)??undefined
+  })):previewBrands;
+  const productLabel=(b:Brand)=>[b.brand&&b.brand!==b.name?b.brand:null,b.name,b.format,b.pack?b.pack+" "+t("bouteilles / pack","قارورة / باك"):null].filter(Boolean).join(" · ");
   const chosen = brands.filter(b => (cart[b.id] ?? 0) > 0);
-  const filtered = brands.filter(b => (b.name + " " + b.ar).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+  const count=chosen.reduce((sum,b)=>sum+(cart[b.id]??0),0);
+  const filtered = brands.filter(b => [b.name,b.ar,b.brand,b.format].filter(Boolean).join(" ").toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+  useEffect(()=>{
+    let active=true;setCatalogueStatus("loading");
+    const client=publicWebsiteClient();
+    if(!client){setCatalogueStatus("unavailable");return}
+    void readPublicWebsite(client).then(data=>{if(active){setConfig(data.settings);setProducts(data.products);setOffers(data.offers);setCatalogueStatus("ready");if(!data.settings.individuals_enabled)setAudience("pro")}}).catch(()=>{if(active){setProducts([]);setOffers([]);setCatalogueStatus("unavailable")}});
+    return ()=>{active=false};
+  },[attempt]);
   const contact = wa(t("Bonjour AW Distribution, je souhaite obtenir des renseignements sur vos produits et services.", "مرحبا AW Distribution، أود الاستفسار عن منتجاتكم وخدماتكم."));
   const quoteMessage = [
     t("Bonjour AW Distribution, je souhaite demander une commande :", "مرحبا AW Distribution، أود طلب البضاعة التالية:"),
-    t("Profil : ", "نوع الحريف: ") + (audience === "pro" ? t("Professionnel", "مهني") : t("Particulier", "فرد")),
-    ...chosen.map(b => "- " + b.name + " : " + cart[b.id] + " " + t("pack(s)", "باك")),
+    t("Profil : ", "نوع الحريف: ") + (homeAllowed ? t("Particulier", "فرد") : t("Professionnel", "مهني")),
+    ...chosen.map(b => "- " + productLabel(b) + " : " + cart[b.id] + " " + t("pack(s)", "باك")),
     ...(area.trim() ? [t("Zone : ", "المنطقة: ") + area.trim()] : []),
     ...(details.trim() ? [t("Formats / précisions : ", "الأحجام / التفاصيل: ") + details.trim()] : []),
     t("Merci de confirmer les formats, les prix, la disponibilité et les modalités de livraison.", "يرجى تأكيد الأحجام والأسعار والتوفر وإمكانية التوصيل."),
@@ -72,12 +96,12 @@ export default function Landing() {
       observer.disconnect();
       elements.forEach(el => { if (el.dataset.revealState === "waiting") delete el.dataset.revealState; });
     };
-  }, [query, lang]);
+  }, [query, lang, catalogueStatus, offers.length]);
   function change(id: string, delta: number) {
     setCart(old => ({...old, [id]: Math.max(0, Math.min(9999, (old[id] ?? 0) + delta))}));
   }
   function chooseAudience(value: Audience) {
-    setAudience(value);
+    setAudience(value==="home"&&!individuals?"pro":value);
     document.getElementById("catalogue")?.scrollIntoView({behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
   }
   const navLinks = [
@@ -114,9 +138,9 @@ export default function Landing() {
         <div className="aw-hero-glow" aria-hidden="true"/>
         <div className="aw-hero-inner">
           <div className="aw-hero-content">
-            <div className="aw-eyebrow aw-eyebrow-light aw-entry aw-entry-1"><span/> {t("Distribution d'eau · Ezzahra","توزيع المياه · الزهراء")}</div>
-            <h1 className="aw-entry aw-entry-2">{t("L'eau.","الماء.")}<br/><em>{t("À votre portée.","بين أيديكم.")}</em></h1>
-            <p className="aw-entry aw-entry-3">{t("Les marques que vous aimez, en packs. Un partenaire pour vos approvisionnements, à Ezzahra et selon votre zone.", "علامات المياه المفضلة لديكم بالباكات. شريك لتزويد محلاتكم واحتياجاتكم، في الزهراء وحسب منطقتكم.")}</p>
+            <div className="aw-eyebrow aw-eyebrow-light aw-entry aw-entry-1"><span/> {t("Distribution d’eau","توزيع المياه")} · {zones}</div>
+            <h1 className="aw-entry aw-entry-2">{config?t(config.hero_line1_fr,config.hero_line1_ar):t("L’eau.","الماء.")}<br/><em>{config?t(config.hero_line2_fr,config.hero_line2_ar):t("À votre portée.","بين أيديكم.")}</em></h1>
+            <p className="aw-entry aw-entry-3">{config?t(config.hero_desc_fr,config.hero_desc_ar):t("Les marques que vous aimez, en packs. Un partenaire pour vos approvisionnements, à Ezzahra et selon votre zone.", "علامات المياه المفضلة لديكم بالباكات. شريك لتزويد محلاتكم واحتياجاتكم، في الزهراء وحسب منطقتكم.")}</p>
             <div className="aw-hero-actions aw-entry aw-entry-4">
               <a href="#catalogue" className="aw-btn aw-btn-light aw-hero-primary">{t("Découvrir les marques","اكتشف العلامات")} <span aria-hidden>↘</span></a>
               <a href={contact} target="_blank" rel="noopener noreferrer" className="aw-btn aw-btn-glass">{t("WhatsApp","واتساب")} <span aria-hidden>↗</span></a>
@@ -136,9 +160,9 @@ export default function Landing() {
             {filtered.map(b => (
               <article className="aw-product" data-reveal key={b.id} data-selected={(cart[b.id] ?? 0)>0}>
                 <div className="aw-product-art" style={{background:b.color,color:b.ink}}>
-                  {b.image ? <img src={b.image} alt={b.name}/> : <div className="aw-brand-type"><b>{b.name}</b><small>{b.ar}</small></div>}
+                  {b.image ? <img src={b.image} alt={b.name}/> : <div className="aw-brand-type"><b>{b.brand??b.name}</b><small>{b.format??b.ar}</small></div>}
                 </div>
-                <div className="aw-product-info"><h3>{b.name}</h3><p>{t("Eau conditionnée en packs","مياه معبأة بالباكات")}</p>
+                <div className="aw-product-info"><h3>{b.name}</h3><p>{b.format?((b.brand&&b.brand!==b.name?b.brand+" · ":"")+b.format+" · "+b.pack+" "+t("bouteilles / pack","قارورة / باك")):t("Eau conditionnée en packs","مياه معبأة بالباكات")}</p>
                   {(cart[b.id] ?? 0) > 0 ?
                     <div className="aw-quantity" aria-label={t("Quantité de packs","عدد الباكات")}><button type="button" aria-label={t("Retirer un pack","احذف باك")} onClick={()=>change(b.id,-1)}>−</button><strong>{cart[b.id]} {t("pack(s)","باك")}</strong><button type="button" aria-label={t("Ajouter un pack","أضف باك")} onClick={()=>change(b.id,1)}>+</button></div>
                     : <button type="button" className="aw-add" onClick={()=>change(b.id,1)}>{t("Ajouter","أضف")} <span aria-hidden>+</span></button>}
@@ -146,7 +170,9 @@ export default function Landing() {
               </article>
             ))}
           </div>
-          {filtered.length===0 && <p className="aw-empty">{t("Aucune marque ne correspond à votre recherche.","لا توجد علامة مطابقة للبحث.")}</p>}
+          {catalogueStatus==="loading"&&<p className="aw-empty" role="status">{t("Chargement du catalogue…","جاري تحميل الكتالوج…")}</p>}
+          {catalogueStatus==="unavailable"&&<div className="aw-empty" role="status">{t("Le catalogue est temporairement indisponible.","الكتالوج غير متاح مؤقتاً.")} <button type="button" className="aw-add" onClick={()=>setAttempt(i=>i+1)}>{t("Réessayer","أعد المحاولة")}</button></div>}
+          {catalogueStatus==="ready"&&filtered.length===0&&<p className="aw-empty">{query?t("Aucun produit ne correspond à votre recherche.","لا يوجد منتج يطابق البحث."):t("Le catalogue sera bientôt disponible. Contactez-nous.","سيصبح الكتالوج متاحاً قريباً. تواصلوا معنا.")}</p>}
           <div className="aw-catalogue-foot" data-reveal><span>{t("Tarifs et formats confirmés avant toute commande.","يتم تأكيد السعر والحجم قبل كل طلب.")}</span><button className="aw-btn aw-btn-dark" onClick={()=>setCartOpen(true)}>{t("Voir ma demande","عرض طلبي")} ({count}) <span aria-hidden>→</span></button></div>
         </section>
 
@@ -159,14 +185,16 @@ export default function Landing() {
               <div className="aw-service-label">{t("Professionnels","للمهنيين")}</div><h3>{t("Votre commerce, notre priorité.","تجارتكم أولويتنا.")}</h3><p>{t("Épiceries, supérettes, cafés, restaurants et entreprises : préparez vos volumes et parlons de vos approvisionnements.", "المحلات والمقاهي والمطاعم والمؤسسات: حضّروا الكميات المطلوبة وتواصلوا معنا بشأن التزويد.")}</p><button type="button" onClick={()=>chooseAudience("pro")}>{t("Préparer une demande pro","حضّر طلباً مهنياً")} <span aria-hidden>↗</span></button>
               </div>
             </article>
-            <article className="aw-service aw-service-home" data-reveal>
+            {individuals&&<article className="aw-service aw-service-home" data-reveal>
               <div className="aw-service-picture"><img src="/site/home.webp" alt="" width={960} height={720} loading="lazy"/><small className="aw-photo-note">{t("Visuel d’illustration","صورة توضيحية")}</small></div>
               <div className="aw-service-content">
               <div className="aw-service-label">{t("Particuliers","للأفراد")}</div><h3>{t("L'eau au quotidien.","الماء كل يوم.")}</h3><p>{t("Vous souhaitez des packs pour votre foyer ? Contactez-nous pour connaître les possibilités de commande et de livraison dans votre zone.", "تحتاجون إلى باكات لمنزلكم؟ تواصلوا معنا للتعرف على إمكانيات الطلب والتوصيل إلى منطقتكم.")}</p><button type="button" onClick={()=>chooseAudience("home")}>{t("Préparer une demande","حضّر طلباً")} <span aria-hidden>↗</span></button>
               </div>
-            </article>
+            </article>}
           </div>
         </section>
+
+        {offers.length>0&&<section className="aw-section aw-public-offers" data-reveal><div className="aw-eyebrow"><span/>{t("Offres commerciales","العروض التجارية")}</div><h2>{t("Nos offres du moment.","عروضنا الحالية.")}</h2><div className="aw-public-offer-grid">{offers.map(o=><article key={o.id}><h3>{t(o.title_fr,o.title_ar)}</h3><p>{t(o.body_fr,o.body_ar)}</p>{o.ends_on&&<small>{t("Jusqu’au ","إلى غاية ")}<time dateTime={o.ends_on}>{o.ends_on.split("-").reverse().join("/")}</time></small>}<a className="aw-btn aw-btn-dark" href={wa(t("Bonjour, je souhaite en savoir plus sur l’offre : ","مرحبا، أود الاستفسار عن العرض: ")+t(o.title_fr,o.title_ar))} target="_blank" rel="noopener noreferrer">{t("Demander cette offre","استفسر عن العرض")} ↗</a></article>)}</div></section>}
 
         <section className="aw-offer" data-reveal>
           <div><div className="aw-eyebrow aw-eyebrow-light"><span/>{t("Offres commerciales","العروض التجارية")}</div><h2>{t("Parlons de votre prochain réapprovisionnement.","لنتحدث عن طلبكم القادم.")}</h2><p>{t("Contactez-nous pour connaître les offres commerciales du moment et les conditions adaptées à votre demande.", "تواصلوا معنا لمعرفة العروض الحالية والشروط المناسبة لطلبكم.")}</p></div>
@@ -174,13 +202,13 @@ export default function Landing() {
         </section>
 
         <section id="contact" className="aw-section aw-contact" data-reveal>
-          <div><div className="aw-eyebrow"><span/>{t("Contact","اتصل بنا")}</div><h2>{t("Restons en contact.","لنبقَ على تواصل.")}</h2><p>{t("Notre activité est basée à Ezzahra, Ben Arous. Contactez-nous pour vérifier la desserte de votre zone.", "نشاطنا في الزهراء، بن عروس. تواصلوا معنا للتأكد من إمكانية التوزيع إلى منطقتكم.")}</p></div>
+          <div><div className="aw-eyebrow"><span/>{t("Contact","اتصل بنا")}</div><h2>{t("Restons en contact.","لنبقَ على تواصل.")}</h2><p>{t("Zones de livraison : ","مناطق التوصيل: ")}{zones}. {t("Contactez-nous pour vérifier la desserte de votre zone.","تواصلوا معنا للتأكد من إمكانية التوزيع إلى منطقتكم.")}</p></div>
           <div className="aw-contact-actions"><a href={"tel:+"+phone} className="aw-phone"><small>{t("Téléphone","الهاتف")}</small><strong dir="ltr">{phoneDisplay}</strong></a><a href={contact} target="_blank" rel="noopener noreferrer" className="aw-btn aw-btn-dark">WhatsApp <span aria-hidden>↗</span></a></div>
         </section>
       </div>
 
       <footer className="aw-footer">
-        <div><a href="#accueil" className="aw-wordmark"><img src="/aw-icon.svg" alt="" width={40} height={40}/><span><b>AW</b><strong>DISTRIBUTION</strong></span></a><p>{t("Distribution d'eau · Ezzahra, Ben Arous","توزيع المياه · الزهراء، بن عروس")}</p></div>
+        <div><a href="#accueil" className="aw-wordmark"><img src="/aw-icon.svg" alt="" width={40} height={40}/><span><b>AW</b><strong>DISTRIBUTION</strong></span></a><p>{t("Distribution d’eau","توزيع المياه")} · {zones}</p></div>
         <a href="/connexion">{t("Espace équipe","فضاء الفريق")} ↗</a>
         <small>© {new Date().getFullYear()} AW Distribution</small>
       </footer>
@@ -193,9 +221,9 @@ export default function Landing() {
         <div className="aw-cart-panel">
           <div className="aw-cart-head"><div><div className="aw-eyebrow"><span/>{t("Catalogue","الكتالوج")}</div><h2 id="aw-cart-title">{t("Ma demande","طلبي")}</h2></div><button type="button" className="aw-close" onClick={()=>setCartOpen(false)} aria-label={t("Fermer","إغلاق")}>✕</button></div>
           <p>{t("Les prix et la livraison seront confirmés par AW Distribution. Aucun paiement en ligne.", "يتم تأكيد الأسعار والتوصيل من طرف AW Distribution. لا يوجد دفع إلكتروني.")}</p>
-          <div className="aw-audience" aria-label={t("Profil du client","نوع الحريف")}>{(["pro","home"] as const).map(a=><button key={a} type="button" aria-pressed={audience===a} className={audience===a?"selected":""} onClick={()=>setAudience(a)}>{a==="pro" ? t("Professionnel","مهني") : t("Particulier","فرد")}</button>)}</div>
+          <div className="aw-audience" aria-label={t("Profil du client","نوع الحريف")}>{(individuals?(["pro","home"] as const):(["pro"] as const)).map(a=><button key={a} type="button" aria-pressed={audience===a} className={audience===a?"selected":""} onClick={()=>setAudience(a)}>{a==="pro" ? t("Professionnel","مهني") : t("Particulier","فرد")}</button>)}</div>
           {chosen.length===0 ? <div className="aw-empty-cart"><h3>{t("Votre demande est vide.","طلبك فارغ.")}</h3><p>{t("Ajoutez des marques depuis le catalogue.","أضف علامات من الكتالوج.")}</p><button className="aw-btn aw-btn-dark" onClick={()=>setCartOpen(false)}>{t("Continuer","متابعة")}</button></div> :
-            <><div className="aw-cart-items">{chosen.map(b=><div className="aw-cart-item" key={b.id}><div className="aw-mini" style={{background:b.color,color:b.ink}}>{b.name.slice(0,1)}</div><strong>{b.name}</strong><div className="aw-quantity"><button onClick={()=>change(b.id,-1)} type="button" aria-label={t("Diminuer","إنقاص")+" "+b.name}>−</button><strong>{cart[b.id]}</strong><button onClick={()=>change(b.id,1)} type="button" aria-label={t("Augmenter","زيادة")+" "+b.name}>+</button></div></div>)}</div><div className="aw-cart-total"><span>{t("Total des packs","مجموع الباكات")}</span><strong>{count}</strong></div>
+            <><div className="aw-cart-items">{chosen.map(b=><div className="aw-cart-item" key={b.id}><div className="aw-mini" style={{background:b.color,color:b.ink}}>{b.name.slice(0,1)}</div><strong>{productLabel(b)}</strong><div className="aw-quantity"><button onClick={()=>change(b.id,-1)} type="button" aria-label={t("Diminuer","إنقاص")+" "+b.name}>−</button><strong>{cart[b.id]}</strong><button onClick={()=>change(b.id,1)} type="button" aria-label={t("Augmenter","زيادة")+" "+b.name}>+</button></div></div>)}</div><div className="aw-cart-total"><span>{t("Total des packs","مجموع الباكات")}</span><strong>{count}</strong></div>
               <label className="aw-field">{t("Votre zone (facultatif)","منطقتك (اختياري)")}<input value={area} onChange={e=>setArea(e.target.value)} maxLength={100} placeholder={t("Ex. Ezzahra","مثال: الزهراء")}/></label>
               <label className="aw-field">{t("Formats et précisions (facultatif)","الأحجام والتفاصيل (اختياري)")}<textarea value={details} onChange={e=>setDetails(e.target.value)} maxLength={500} rows={3} placeholder={t("Indiquez les formats souhaités…","اذكر الأحجام المطلوبة…")}/></label>
               <a className="aw-btn aw-btn-whatsapp" href={wa(quoteMessage)} target="_blank" rel="noopener noreferrer">{t("Envoyer via WhatsApp","أرسل عبر واتساب")} ↗</a>
