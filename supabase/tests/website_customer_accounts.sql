@@ -3,7 +3,9 @@ begin;
 do $$
 declare
  aid uuid; did uuid; a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); c uuid:=gen_random_uuid();
- pid uuid; wid uuid; zid uuid; req uuid:=gen_random_uuid(); tok text:=repeat('a',64); r jsonb; r2 jsonb; denied boolean; stmt text;
+ sa uuid:=gen_random_uuid(); sb uuid:=gen_random_uuid(); qa_admin uuid:=gen_random_uuid();
+ qa_pending uuid:=gen_random_uuid(); s1 uuid:=gen_random_uuid(); s2 uuid:=gen_random_uuid(); s3 uuid:=gen_random_uuid();
+ s4 uuid:=gen_random_uuid(); sa2 uuid:=gen_random_uuid(); claims jsonb; pid uuid; wid uuid; zid uuid; req uuid:=gen_random_uuid(); tok text:=repeat('a',64); r jsonb; r2 jsonb; denied boolean; stmt text;
 begin
  select user_id into aid from public.profiles where role='admin' and active limit 1;
  select user_id into did from public.profiles where role='driver' and active limit 1;
@@ -11,6 +13,7 @@ begin
  insert into auth.users(id,email,email_confirmed_at,created_at,updated_at,aud,role,raw_app_meta_data,raw_user_meta_data)
  values(a,a||'@example.invalid',now(),now(),now(),'authenticated','authenticated','{}','{}'),
  (b,b||'@example.invalid',now(),now(),now(),'authenticated','authenticated','{}','{}');
+ insert into auth.sessions(id,user_id,created_at) values(sa,a,now()),(sb,b,now());
  insert into public.customers(id,name,phone,address,created_by) values(c,'QA synthetic','+216 00000000','QA',aid);
  perform set_config('request.jwt.claim.sub',aid::text,true);
  perform set_config('request.jwt.claims',json_build_object('sub',aid,'role','authenticated')::text,true);
@@ -32,7 +35,7 @@ begin
  if has_table_privilege('public.website_orders','SELECT') or has_table_privilege('public.website_customer_accounts','SELECT') then raise exception 'anon private access'; end if;
  reset role;
  perform set_config('request.jwt.claim.sub',a::text,true);
- perform set_config('request.jwt.claims',json_build_object('sub',a,'role','authenticated')::text,true);
+ perform set_config('request.jwt.claims',json_build_object('sub',a,'role','authenticated','session_id',sa)::text,true);
  set local role authenticated;
  perform public.website_save_customer_profile('QA A','00000000','QA',true);
  perform public.website_claim_order(tok);
@@ -48,7 +51,7 @@ begin
  end loop;
  reset role;
  perform set_config('request.jwt.claim.sub',b::text,true);
- perform set_config('request.jwt.claims',json_build_object('sub',b,'role','authenticated')::text,true);
+ perform set_config('request.jwt.claims',json_build_object('sub',b,'role','authenticated','session_id',sb)::text,true);
  set local role authenticated;
  perform public.website_save_customer_profile('QA B','00000000','QA',false);
  if jsonb_array_length(public.website_my_orders())<>0 or exists(select 1 from public.website_customer_accounts where user_id=a) then raise exception 'other customer access'; end if;
@@ -64,7 +67,7 @@ begin
  if (select count(*) from public.website_orders where request_id=req and tracking_token_hash=sha256(convert_to(tok,'UTF8')) and website_user_id=a)<>1 then raise exception 'token storage or ownership failed'; end if;
  reset role;
  perform set_config('request.jwt.claim.sub',a::text,true);
- perform set_config('request.jwt.claims',json_build_object('sub',a,'role','authenticated')::text,true);
+ perform set_config('request.jwt.claims',json_build_object('sub',a,'role','authenticated','session_id',sa)::text,true);
  set local role authenticated;
  denied:=false; begin perform public.website_save_customer_profile('QA A','00000001','QA',false); exception when raise_exception then if sqlerrm='LINKED_PHONE' then denied:=true; else raise; end if; end;
  if not denied then raise exception 'linked phone changed'; end if;
@@ -76,6 +79,79 @@ begin
  denied:=false; begin perform public.website_save_customer_profile('QA staff','00000000','QA',false); exception when raise_exception then if sqlerrm='CUSTOMER_AUTH_REQUIRED' then denied:=true; else raise; end if; end;
  if not denied then raise exception 'staff account accepted'; end if;
  reset role;
+ -- Lifecycle assertions: only synthetic Auth identities and order are mutated.
+ insert into auth.users(id,email,email_confirmed_at,created_at,updated_at,aud,role,raw_app_meta_data,raw_user_meta_data)
+ values(qa_admin,qa_admin||'@example.invalid',now(),now(),now(),'authenticated','authenticated','{}','{}'),
+ (qa_pending,qa_pending||'@example.invalid',null,now(),now(),'authenticated','authenticated','{}','{}');
+ insert into public.profiles(user_id,username,display_name,role,active)
+ values(qa_admin,'qa_'||left(replace(qa_admin::text,'-',''),20),'QA lifecycle admin','admin',true);
+ insert into auth.sessions(id,user_id,created_at) values(s1,qa_admin,clock_timestamp()),(s2,qa_admin,clock_timestamp()),(s3,qa_admin,clock_timestamp()),(s4,qa_admin,clock_timestamp());
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ perform set_config('request.jwt.claims',json_build_object('sub',a,'role','authenticated','session_id',sa)::text,true);
+ set local role authenticated;
+ if not public.website_customer_access() then raise exception 'active customer session denied'; end if;
+ denied:=false;begin perform public.website_admin_accounts();exception when insufficient_privilege then denied:=true;end;
+ if not denied then raise exception 'customer can list accounts';end if;
+ denied:=false;begin perform public.website_admin_account_action(b,'delete');exception when insufficient_privilege then denied:=true;end;
+ if not denied then raise exception 'customer can delete another account';end if;
+ reset role;
+ perform set_config('request.jwt.claim.sub',qa_admin::text,true);
+ claims:=jsonb_build_object('sub',qa_admin,'role','authenticated','amr',jsonb_build_array(jsonb_build_object('method','password','timestamp',extract(epoch from clock_timestamp())::bigint)));
+ perform set_config('request.jwt.claims',json_build_object('sub',qa_admin,'role','authenticated')::text,true);
+ set local role authenticated;
+ if not exists(select 1 from jsonb_array_elements(public.website_admin_accounts()) j where j->>'user_id'=qa_pending::text and j->>'confirmed'='false' and j->>'completed'='false') then raise exception 'pending subscriber missing';end if;
+ if exists(select 1 from jsonb_array_elements(public.website_admin_accounts()) j where j->>'user_id'=qa_admin::text or j->>'user_id'=did::text) then raise exception 'staff listed';end if;
+ denied:=false;begin perform public.website_admin_account_action(a,'disable');exception when insufficient_privilege then denied:=true;end;
+ if not denied then raise exception 'action without reauthentication';end if;
+ perform set_config('request.jwt.claims',(claims||jsonb_build_object('session_id',s1))::text,true);
+ perform public.website_admin_account_action(a,'disable');
+ if not exists(select 1 from jsonb_array_elements(public.website_admin_accounts()) j where j->>'user_id'=a::text and j->>'disabled'='true') then raise exception 'not listed disabled';end if;
+ denied:=false;begin perform public.website_admin_account_action(a,'enable');exception when insufficient_privilege then denied:=true;end;
+ if not denied then raise exception 'reused password session';end if;
+ reset role;
+ if exists(select 1 from auth.sessions where user_id=a) then raise exception 'sessions not revoked';end if;
+ if not exists(select 1 from public.website_customer_links where user_id=a and customer_id=c) then raise exception 'disable removed link';end if;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ perform set_config('request.jwt.claims',json_build_object('sub',a,'role','authenticated','session_id',sa)::text,true);
+ set local role authenticated;
+ if public.website_customer_access() or exists(select 1 from public.website_customer_accounts where user_id=a) then raise exception 'stale disabled token retained access';end if;
+ denied:=false;begin perform public.website_my_orders();exception when raise_exception then denied:=true;end;
+ if not denied then raise exception 'disabled orders access';end if;
+ reset role;
+ perform set_config('request.jwt.claim.sub',qa_admin::text,true);
+ perform set_config('request.jwt.claims',(claims||jsonb_build_object('session_id',s2))::text,true);
+ set local role authenticated;
+ perform public.website_admin_account_action(a,'enable');
+ reset role;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ perform set_config('request.jwt.claims',json_build_object('sub',a,'role','authenticated','session_id',sa)::text,true);
+ set local role authenticated;
+ if public.website_customer_access() then raise exception 'reactivation restored old JWT';end if;
+ reset role;
+ insert into auth.sessions(id,user_id,created_at) values(sa2,a,now());
+ perform set_config('request.jwt.claims',json_build_object('sub',a,'role','authenticated','session_id',sa2)::text,true);
+ set local role authenticated;
+ if not public.website_customer_access() or jsonb_array_length(public.website_my_orders())<>1 then raise exception 'reactivated account not restored';end if;
+ reset role;
+ perform set_config('request.jwt.claim.sub',qa_admin::text,true);
+ perform set_config('request.jwt.claims',(claims||jsonb_build_object('session_id',s3))::text,true);
+ set local role authenticated;
+ denied:=false;begin perform public.website_admin_account_action(did,'delete');exception when raise_exception then if sqlerrm='CUSTOMER_NOT_FOUND' then denied:=true; else raise;end if;end;
+ if not denied then raise exception 'staff mutation permitted';end if;
+ perform public.website_admin_account_action(a,'delete');
+ if exists(select 1 from jsonb_array_elements(public.website_admin_accounts()) j where j->>'user_id'=a::text) then raise exception 'deleted account still listed';end if;
+ if (select count(*) from jsonb_array_elements(public.website_admin_account_audit()) j where j->>'target_id'=a::text)<>3 then raise exception 'audit incomplete';end if;
+ perform set_config('request.jwt.claims',(claims||jsonb_build_object('session_id',s4))::text,true);
+ perform public.website_admin_account_action(qa_pending,'delete');
+ reset role;
+ if exists(select 1 from auth.users where id in (a,qa_pending)) or exists(select 1 from public.website_customer_accounts where user_id=a) or exists(select 1 from public.website_customer_links where user_id=a) or exists(select 1 from auth.sessions where user_id=a) then raise exception 'account deletion incomplete';end if;
+ if not exists(select 1 from public.customers where id=c) or not exists(select 1 from public.website_orders where request_id=req and website_user_id is null and tracking_token_hash=sha256(convert_to(tok,'UTF8'))) then raise exception 'commercial customer/order lost';end if;
+ if not exists(select 1 from public.website_order_items i join public.website_orders o on o.id=i.order_id where o.request_id=req) then raise exception 'order items lost';end if;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ perform set_config('request.jwt.claims',json_build_object('sub',a,'role','authenticated','session_id',sa2)::text,true);
+ set local role authenticated;
+ if public.website_customer_access() then raise exception 'deleted token access';end if;
+ reset role;
 end $$;
-select 'tracking token, isolation, claim, manual link and staff separation: PASS' as result;
+select 'tracking, link, isolation, account lifecycle, reauth, audit, and commercial preservation: PASS' as result;
 rollback;
