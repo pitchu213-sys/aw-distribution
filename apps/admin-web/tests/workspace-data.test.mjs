@@ -30,3 +30,12 @@ test("new guest orders create admin action notices without storing customer pers
  const n=rows.find(x=>x.id==="web-order:order");
  assert.equal(n.detail,"WEB-TEST");assert.deepEqual(n.target,{section:"website",screen:"webOrders",id:"order"});
 });
+
+test("pending truck funds create a scoped admin notice; approved funds do not",()=>{
+ const pending={id:"fund1",location_id:"truck1",location_name:"Camion 01",amount_millimes:100000,status:"pending",source:"request",note:"fuel",review_note:null,created_at:"2026-12-27T07:00:00Z",reviewed_at:null};
+ const rows=notices({...emptySnapshot,funds:{central_available_millimes:500000,funded_today_millimes:null,pending_count:1,requests:[pending,{...pending,id:"fund2",status:"approved"}]}},"2026-12-27");
+ assert.equal(rows.length,1);
+ assert.equal(rows[0].id,"truck-fund:fund1");
+ assert.deepEqual(rows[0].target,{section:"fleet",screen:"handover",id:"truck1"});
+ assert.match(rows[0].detail,/100.000 DT/);
+});
