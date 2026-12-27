@@ -4,7 +4,7 @@ do $$
 declare
  aid uuid; did uuid; pid uuid; pid2 uuid; wid uuid; wid2 uuid; zid uuid;
  req uuid:=gen_random_uuid(); receipt jsonb; receipt2 jsonb; oid uuid;
- valid_items jsonb; mixed_items jsonb; bad_items jsonb; denied boolean;
+ valid_items jsonb; mixed_items jsonb; bad_items jsonb; denied boolean; tok text; jobs jsonb; push_id uuid; ep_admin text; ep_driver text;
 begin
  select user_id into aid from public.profiles where role='admin' and active limit 1;
  select user_id into did from public.profiles where role='driver' and active limit 1;
@@ -76,6 +76,25 @@ begin
  if (select count(*) from public.website_order_items where order_id=oid and price_millimes=4200 and quantity=4)<>1 then raise exception 'invalid snapshot'; end if;
  if (select delivery_fee_millimes from public.website_orders where id=oid)<>0 then raise exception 'fee not zero'; end if;
  reset role;
+ -- No real push is sent: synthetic subscriptions/claims and acknowledgements roll back.
+ ep_admin:='https://fcm.googleapis.com/fcm/send/qa-admin-'||req::text;
+ ep_driver:='https://fcm.googleapis.com/fcm/send/qa-driver-'||req::text;
+ insert into aw_private.push_subscriptions(endpoint,actor_id,p256dh,auth_secret,updated_at)
+ values(ep_admin,aid,repeat('A',87),repeat('B',22),now()-interval '1 minute'),
+ (ep_driver,did,repeat('A',87),repeat('B',22),now()-interval '1 minute');
+ select decrypted_secret into tok from vault.decrypted_secrets where name='aw_push_cron_token';
+ if tok is null then raise exception 'push config missing';end if;
+ denied:=false;begin perform aw_private.order_push_claim('invalid'); exception when insufficient_privilege then denied:=true;end;
+ if not denied then raise exception 'unauthorized claim permitted';end if;
+ jobs:=aw_private.order_push_claim(tok)->'jobs';
+ select (j->>'id')::uuid into push_id from jsonb_array_elements(jobs) j where j->>'endpoint'=ep_admin and j->>'order_id'=oid::text;
+ if push_id is null then raise exception 'new order not queued for administrator';end if;
+ if exists(select 1 from jsonb_array_elements(jobs) j where j->>'endpoint'=ep_driver) then raise exception 'driver got admin order push';end if;
+ if has_function_privilege('authenticated','public.aw_order_push_claim(text)','EXECUTE') or has_function_privilege('anon','public.aw_order_push_claim(text)','EXECUTE') then raise exception 'push keys exposed';end if;
+ if exists(select 1 from jsonb_array_elements(aw_private.order_push_claim(tok)->'jobs') j where j->>'endpoint'=ep_admin and j->>'order_id'=oid::text) then raise exception 'duplicate push claim';end if;
+ perform aw_private.order_push_ack(push_id,201);
+ if not exists(select 1 from aw_private.order_push_deliveries where id=push_id and sent_at is not null) then raise exception 'push ack missing';end if;
+ if exists(select 1 from jsonb_array_elements(aw_private.order_push_claim(tok)->'jobs') j where j->>'endpoint'=ep_admin and j->>'order_id'=oid::text) then raise exception 'sent push repeated';end if;
 end $$;
-select 'guest intake, minimum, zone, price snapshot, hidden price, roles, idempotency: PASS' as result;
+select 'guest intake, minimum, zone, price snapshot, hidden price, roles, idempotency, admin-only push claim and deduplication: PASS' as result;
 rollback;

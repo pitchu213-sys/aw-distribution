@@ -22,7 +22,7 @@ const positive=(v:string)=>/^\d{1,9}$/.test(v)&&Number(v)>0?Number(v):null;
 const nonnegative=(v:string)=>/^\d{1,12}$/.test(v)&&Number.isSafeInteger(Number(v))?Number(v):null;
 const dateText=(v:string)=>new Date(v).toLocaleString("fr-TN",{timeZone:"Africa/Tunis",dateStyle:"short",timeStyle:"short"});
 const lotLabel=(n:number)=>"LOT-"+String(n).padStart(6,"0");
-export default function Stock({client,lang,userId,driverMode=false,initialAction,initialTab="stock"}:{client:SupabaseClient;lang:Lang;userId:string;driverMode?:boolean;initialAction?:"load";initialTab?:"stock"|"journal"|"counts"}){
+export default function Stock({client,lang,userId,driverMode=false,initialAction,initialTab="stock",truckScope}:{client:SupabaseClient;lang:Lang;userId:string;driverMode?:boolean;initialAction?:"load";initialTab?:"stock"|"journal"|"counts";truckScope?:string}){
   const t=(fr:string,ar:string)=>lang==="fr"?fr:ar;
   const [data,setData]=useState<Snapshot|null>(null),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState<string|null>(null),[message,setMessage]=useState<string|null>(null);
   const [tab,setTab]=useState<"stock"|"journal"|"counts">(initialTab),[loc,setLoc]=useState(""),[search,setSearch]=useState("");
@@ -38,7 +38,10 @@ export default function Stock({client,lang,userId,driverMode=false,initialAction
       const r=await client.rpc("aw_stock_overview");
       if(!ready.current||seq!==generation.current)return;
       if(r.error||!r.data){setData(null);setError("load");return}
-      const d=r.data as Snapshot;setData(d);setLoc(old=>d.locations.some(x=>x.id===old&&(d.admin||x.id===d.own||x.id===d.depot))?old:d.own||d.depot);
+      const raw=r.data as Snapshot;
+      if(truckScope&&(!raw.admin||!raw.locations.some(x=>x.id===truckScope&&x.kind==="truck"))){setData(null);setError("denied");return}
+      const d=truckScope?{...raw,admin:false,own:truckScope,balances:raw.balances.filter(x=>x.location_id===truckScope||x.location_id===raw.depot),documents:raw.documents.filter(x=>x.source_id===truckScope||x.destination_id===truckScope),counts:raw.counts.filter(x=>x.location_id===truckScope)}:raw;
+      setData(d);setLoc(old=>d.locations.some(x=>x.id===old&&(d.admin||x.id===d.own||x.id===d.depot))?old:d.own||d.depot);
       let req:Pending|null=null;
       try{const raw=sessionStorage.getItem(storage);if(raw)req=JSON.parse(raw) as Pending}catch{}
       if(req&&((req.type==="move"&&d.documents.some(x=>x.id===req!.id))||(req.type==="count"&&d.counts.some(x=>x.id===req!.id)))){
@@ -47,7 +50,7 @@ export default function Stock({client,lang,userId,driverMode=false,initialAction
     }catch{if(ready.current&&seq===generation.current){setData(null);setError("load")}}
     finally{if(ready.current&&seq===generation.current)setLoading(false)}
   }
-  useEffect(()=>{ready.current=true;void load();return()=>{ready.current=false;generation.current++}},[client,userId]);
+  useEffect(()=>{ready.current=true;void load();return()=>{ready.current=false;generation.current++}},[client,userId,truckScope]);
   const locations=data?.locations??[],products=data?.products??[],balances=data?.balances??[];
   const depot=data?.depot??"",own=data?.own??"",admin=!!data?.admin;
   const trucks=locations.filter(x=>x.kind==="truck"),displayLocs=locations.filter(x=>admin||x.id===own||x.id===depot);

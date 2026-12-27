@@ -22,7 +22,7 @@ const int=(str:string)=>/^\d{1,6}$/.test(str)?Number(str):NaN;
 const fmt=(n:number)=>Number.isSafeInteger(n)?formatMoney(n):"—";
 const newCustomer=()=>({name:"",phone:"",address:"",fiscal_id:""});
 type CustomerDraft=ReturnType<typeof newCustomer>;
-export default function Commercial({client,userId,lang,initialTab="sale",initialCustomer="",historyOnly=false,onDocument,embedded=false,initialDebtOnly=false}:{client:SupabaseClient;userId:string;lang:Lang;initialTab?:"sale"|"customers"|"history"|"cash";initialCustomer?:string;historyOnly?:boolean;onDocument?:(id:string)=>void;embedded?:boolean;initialDebtOnly?:boolean}){
+export default function Commercial({client,userId,lang,initialTab="sale",initialCustomer="",historyOnly=false,onDocument,embedded=false,initialDebtOnly=false,truckScope}:{client:SupabaseClient;userId:string;lang:Lang;initialTab?:"sale"|"customers"|"history"|"cash";initialCustomer?:string;historyOnly?:boolean;onDocument?:(id:string)=>void;embedded?:boolean;initialDebtOnly?:boolean;truckScope?:string}){
  const t=(fr:string,ar:string)=>lang==="fr"?fr:ar;
  const [data,setData]=useState<Overview|null>(null),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [tab,setTab]=useState<"sale"|"customers"|"history"|"cash">(initialTab),[chosen,setChosen]=useState(""),[filter,setFilter]=useState(initialCustomer),[search,setSearch]=useState("");
@@ -35,13 +35,13 @@ export default function Commercial({client,userId,lang,initialTab="sale",initial
  const seq=useRef(0),alive=useRef(true),running=useRef(false),filterRef=useRef(initialCustomer),pendingKey="aw-commercial-pending-"+userId;
  const load=useCallback(async(customerFilter=filterRef.current)=>{
   const gen=++seq.current;setLoading(true);try{
-   const r=await client.rpc("aw_commercial_overview",{p_customer:customerFilter||null});
+   const r=await (truckScope?client.rpc("aw_admin_truck_commercial_overview",{p_location:truckScope,p_customer:customerFilter||null}):client.rpc("aw_commercial_overview",{p_customer:customerFilter||null}));
    if(!alive.current||gen!==seq.current)return;
    if(r.error||!r.data){setData(null);setError("load");return}
    setData(r.data as Overview);
   }catch{if(alive.current&&gen===seq.current){setData(null);setError("load")}}
   finally{if(alive.current&&gen===seq.current)setLoading(false)}
- },[client]);
+ },[client,truckScope]);
  useEffect(()=>{alive.current=true;try{const raw=sessionStorage.getItem(pendingKey);if(raw){const op=JSON.parse(raw) as Request;if(op.id&&op.action&&op.data)setPending(op)}}catch{};setDraft([emptyLine()]);void load();return()=>{alive.current=false;seq.current++}},[load,pendingKey]);
  useEffect(()=>{if(confirmation)confirmationRef.current?.scrollIntoView({behavior:"instant",block:"center"})},[confirmation]);
  const changeFilter=(value:string)=>{filterRef.current=value;setFilter(value);setOpenId(null);setReturnForm(null);void load(value)};
@@ -69,7 +69,7 @@ export default function Commercial({client,userId,lang,initialTab="sale",initial
   finally{running.current=false;if(alive.current)setBusy(false)}
  };
  const ready=!!data&&!loading&&!busy&&!pending&&!confirmation;
- const request=(action:Request["action"],payload:Record<string,unknown>,text:string,amount?:number,refund?:number)=>{if(ready)setConfirmation({request:{id:crypto.randomUUID(),action,data:payload},text,amount,refund})};
+ const request=(action:Request["action"],payload:Record<string,unknown>,text:string,amount?:number,refund?:number)=>{if(ready)setConfirmation({request:{id:crypto.randomUUID(),action,data:truckScope?{...payload,truck_mode_location_id:truckScope}:payload},text,amount,refund})};
  const customers=data?.customers??[],products=data?.products??[],customer=customers.find(x=>x.id===chosen);
  const matches=(x:Customer)=>[x.name,x.phone,x.address,x.fiscal_id].join(" ").toLowerCase().includes(search.trim().toLowerCase());
  const tierName=(tier:Tier)=>tier==="normal"?t("Normal","عادي"):tier==="offer1"?t("Offre 1","عرض 1"):t("Offre 2","عرض 2");
