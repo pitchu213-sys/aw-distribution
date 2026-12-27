@@ -21,6 +21,7 @@ insert into public.suppliers(code,name) values ('TEST-UI-S','Sale test supplier'
 do $$
 declare pid uuid:=(select id from public.products where code='TEST-UI-P'); sid uuid:=(select id from public.suppliers where code='TEST-UI-S'); dep uuid:=(select id from public.locations where code='DEPOT'); a uuid:='6e200000-0000-4000-8000-000000000001'; i uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); d date:=(now() at time zone 'Africa/Tunis')::date; j jsonb;
 begin
+ perform public.aw_finance_command(gen_random_uuid(),'open',jsonb_build_object('location_id',a));
  insert into public.product_photos(product_id,image_data) values(pid,'data:image/jpeg;base64,'||repeat('A',80));
  update public.product_photos set image_data='data:image/webp;base64,'||repeat('B',80) where product_id=pid;
  perform public.aw_save_purchase_draft(i,null,sid,'UI-QA',d,d,jsonb_build_array(jsonb_build_object('product_id',pid,'bottles_per_pack',6,'packs',20,'cost_basis','pack','unit_cost_millimes',1000)));

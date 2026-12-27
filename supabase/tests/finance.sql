@@ -25,8 +25,11 @@ declare
  a uuid:='5d200000-0000-4000-8000-000000000001'; b uuid:='5d200000-0000-4000-8000-000000000002';
  i1 uuid:=gen_random_uuid();i2 uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); s1 uuid:=gen_random_uuid(); s2 uuid:=gen_random_uuid();s3 uuid:=gen_random_uuid();
  collect1 uuid:=gen_random_uuid();r1 uuid:=gen_random_uuid();r2 uuid:=gen_random_uuid();v1 uuid:=gen_random_uuid();l1 uuid;l2 uuid;
+ session_a uuid:=gen_random_uuid(); session_b uuid:=gen_random_uuid();
  d date:=(now() at time zone 'Africa/Tunis')::date; payload jsonb; snap jsonb; sale jsonb;
 begin
+ perform public.aw_finance_command(session_a,'open',jsonb_build_object('location_id',a));
+ perform public.aw_finance_command(session_b,'open',jsonb_build_object('location_id',b));
  perform public.aw_save_purchase_draft(i1,null,sid,'SALE-QA-A',d-1,d-1,jsonb_build_array(jsonb_build_object('product_id',pid,'bottles_per_pack',6,'packs',5,'cost_basis','pack','unit_cost_millimes',1000)));
  perform public.aw_save_purchase_draft(i2,null,sid,'SALE-QA-B',d,d,jsonb_build_array(jsonb_build_object('product_id',pid,'bottles_per_pack',6,'packs',15,'cost_basis','bottle','unit_cost_millimes',300)));
  perform public.aw_transition_purchase(i1,1,'confirm');perform public.aw_transition_purchase(i2,1,'confirm');
@@ -94,7 +97,7 @@ begin
  begin perform public.aw_finance_command(gen_random_uuid(),'expense',jsonb_set(payload,'{amount_millimes}','1001'));raise exception 'overspending';exception when invalid_parameter_value then null;end;
  perform public.aw_finance_command(gen_random_uuid(),'document',jsonb_build_object('location_id',a,'category','insurance','starts_on',d,'expires_on',d+30));
  if (public.aw_finance_overview()->'documents'->0->>'days_left')::integer<>30 then raise exception 'document expiry';end if;
- payload:=jsonb_build_object('location_id',a,'expected_millimes',1000,'declared_millimes',900,'note','QA discrepancy');
+ payload:=jsonb_build_object('location_id',a,'cash_session_id',session_a,'expected_millimes',1000,'declared_millimes',900,'note','QA discrepancy');
  perform public.aw_finance_command(r2,'close',payload);perform public.aw_finance_command(r2,'close',payload);
  if (public.aw_finance_overview()->'locations'->0->'metrics'->>'available_millimes')::bigint<>0 then raise exception 'close reserve';end if;
  begin perform public.aw_commercial_command(gen_random_uuid(),'sale',jsonb_build_object('location_id',a,'customer_id',c,'paid_millimes',0,'lines',jsonb_build_array(jsonb_build_object('product_id',pid,'packs',1,'tier','normal','unit_millimes',3000))));raise exception 'sale after close';exception when invalid_parameter_value then null;end;

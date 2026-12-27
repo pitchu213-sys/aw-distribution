@@ -25,8 +25,11 @@ declare
  a uuid:='5d200000-0000-4000-8000-000000000001'; b uuid:='5d200000-0000-4000-8000-000000000002';
  i1 uuid:=gen_random_uuid();i2 uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); s1 uuid:=gen_random_uuid(); s2 uuid:=gen_random_uuid();s3 uuid:=gen_random_uuid();
  mode_sale uuid:=gen_random_uuid(); mode_sale_b uuid:=gen_random_uuid(); mode_collect uuid:=gen_random_uuid(); mode_expense uuid:=gen_random_uuid(); mode_close uuid:=gen_random_uuid(); mode_void uuid:=gen_random_uuid(); pre_a bigint; pre_b bigint; pre_dep bigint; expected bigint; collect1 uuid:=gen_random_uuid();r1 uuid:=gen_random_uuid();r2 uuid:=gen_random_uuid();v1 uuid:=gen_random_uuid();l1 uuid;l2 uuid;
+ session_a uuid:=gen_random_uuid(); session_b uuid:=gen_random_uuid();
  d date:=(now() at time zone 'Africa/Tunis')::date; payload jsonb; snap jsonb; sale jsonb;
 begin
+ perform public.aw_finance_command(session_a,'open',jsonb_build_object('location_id',a));
+ perform public.aw_finance_command(session_b,'open',jsonb_build_object('location_id',b));
  perform public.aw_save_purchase_draft(i1,null,sid,'SALE-QA-A',d-1,d-1,jsonb_build_array(jsonb_build_object('product_id',pid,'bottles_per_pack',6,'packs',5,'cost_basis','pack','unit_cost_millimes',1000)));
  perform public.aw_save_purchase_draft(i2,null,sid,'SALE-QA-B',d,d,jsonb_build_array(jsonb_build_object('product_id',pid,'bottles_per_pack',6,'packs',15,'cost_basis','bottle','unit_cost_millimes',300)));
  perform public.aw_transition_purchase(i1,1,'confirm');perform public.aw_transition_purchase(i2,1,'confirm');
@@ -112,7 +115,7 @@ begin
  if not exists(select 1 from public.sale_cash_entries where request_id=mode_void and location_id=a and amount_millimes=-3000) then raise exception 'refund incorrect scope';end if;
  perform public.aw_finance_command(mode_expense,'expense',jsonb_build_object('truck_mode_location_id',b,'location_id',b,'category','fuel','source','truck','amount_millimes',100,'note','QA fuel'));
  expected:=(select (j->'metrics'->>'available_millimes')::bigint from jsonb_array_elements(public.aw_finance_overview(null)->'locations') j where j->>'id'=b::text);
- perform public.aw_finance_command(mode_close,'close',jsonb_build_object('truck_mode_location_id',b,'location_id',b,'expected_millimes',expected,'declared_millimes',expected,'note','QA closure'));
+ perform public.aw_finance_command(mode_close,'close',jsonb_build_object('truck_mode_location_id',b,'location_id',b,'cash_session_id',session_b,'expected_millimes',expected,'declared_millimes',expected,'note','QA closure'));
  if not exists(select 1 from jsonb_array_elements(public.aw_finance_overview(null)->'closures') j where j->>'id'=mode_close::text and j->>'location_id'=b::text) then raise exception 'admin closure missing';end if;
  if (public.aw_commercial_overview(c)->>'location_id')::uuid<>dep then raise exception 'ordinary admin no longer depot';end if;
  perform set_config('request.jwt.claim.sub','5d000000-0000-4000-8000-000000000002',true);

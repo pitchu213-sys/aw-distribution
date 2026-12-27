@@ -22,12 +22,20 @@ declare
  admin uuid:='5f000000-0000-4000-8000-000000000001'; driver1 uuid:='5f000000-0000-4000-8000-000000000002'; driver2 uuid:='5f000000-0000-4000-8000-000000000003';
  a uuid:='5f200000-0000-4000-8000-000000000001';b uuid:='5f200000-0000-4000-8000-000000000002';
  req uuid:=gen_random_uuid(); approval uuid:=gen_random_uuid(); direct uuid:=gen_random_uuid(); refusal uuid:=gen_random_uuid(); expense uuid:=gen_random_uuid(); closure uuid:=gen_random_uuid();
+ session_a uuid:=gen_random_uuid();session_b uuid:=gen_random_uuid();session_a2 uuid:=gen_random_uuid();closure2 uuid:=gen_random_uuid();direct2 uuid:=gen_random_uuid();
  base bigint; j jsonb; p jsonb; r jsonb;
 begin
  perform set_config('request.jwt.claims',jsonb_build_object('sub',admin,'role','authenticated','is_anonymous',false)::text,true);
  perform set_config('request.jwt.claim.sub',admin::text,true);
  base:=(public.aw_truck_fund_overview(null)->>'central_available_millimes')::bigint;
+ perform public.aw_finance_command(session_b,'open',jsonb_build_object('location_id',b));
+ if (select (x->>'closed')::boolean from jsonb_array_elements(public.aw_finance_overview()->'locations') x where x->>'id'=a::text) is distinct from true then raise exception 'new truck must explicitly open';end if;
  perform set_config('request.jwt.claim.sub',driver1::text,true);
+ begin perform public.aw_finance_command(gen_random_uuid(),'open',jsonb_build_object('location_id',b));raise exception 'driver cross-truck open';exception when insufficient_privilege then null;end;
+ begin perform public.aw_truck_fund_command(gen_random_uuid(),'request',jsonb_build_object('location_id',a,'amount_millimes',1000));raise exception 'fund before open';exception when invalid_parameter_value then null;end;
+ perform public.aw_finance_command(session_a,'open',jsonb_build_object('location_id',a));
+ perform public.aw_finance_command(session_a,'open',jsonb_build_object('location_id',a));
+ begin perform public.aw_finance_command(gen_random_uuid(),'open',jsonb_build_object('location_id',a));raise exception 'two open sessions';exception when invalid_parameter_value then null;end;
  p:=jsonb_build_object('location_id',a,'amount_millimes',100000,'note','QA fuel');
  r:=public.aw_truck_fund_command(req,'request',p);
  if r->>'status'<>'pending' then raise exception 'request state';end if;
@@ -60,12 +68,28 @@ begin
  perform public.aw_truck_fund_command(refusal,'request',jsonb_build_object('location_id',a,'amount_millimes',20000));
  perform public.aw_finance_command(expense,'expense',jsonb_build_object('location_id',a,'category','fuel','amount_millimes',40000,'source','truck','note','QA fuel'));
  if (public.aw_finance_overview()->'locations'->0->'metrics'->>'available_millimes')::bigint<>60000 then raise exception 'fuel spending incorrect';end if;
- perform public.aw_finance_command(closure,'close',jsonb_build_object('location_id',a,'expected_millimes',60000,'declared_millimes',60000,'note',''));
+ perform public.aw_finance_command(closure,'close',jsonb_build_object('location_id',a,'cash_session_id',session_a,'expected_millimes',60000,'declared_millimes',60000,'note',''));
  perform set_config('request.jwt.claim.sub',admin::text,true);
  begin perform public.aw_truck_fund_command(gen_random_uuid(),'direct',jsonb_build_object('location_id',a,'amount_millimes',1000));raise exception 'fund closed day';exception when invalid_parameter_value then null;end;
- perform public.aw_truck_fund_command(gen_random_uuid(),'reject',jsonb_build_object('location_id',a,'fund_id',refusal,'note','QA reject'));
+ -- Closing automatically cancels the still-pending advance. No money is posted.
+ if not exists(select 1 from jsonb_array_elements(public.aw_truck_fund_overview(a)->'requests') x where x->>'id'=refusal::text and x->>'status'='rejected') then raise exception 'pending request not cancelled';end if;
+ -- Second session same day while the first remittance is awaiting receipt.
+ perform public.aw_finance_command(session_a2,'open',jsonb_build_object('location_id',a,'truck_mode_location_id',a));
+ j:=public.aw_finance_overview();
+ select x into r from jsonb_array_elements(j->'locations') x where x->>'id'=a::text;
+ if (r->'session'->>'id')::uuid<>session_a2 or (r->'session'->>'number')::int<>2 or (r->'session'->>'opening_millimes')::bigint<>0 then raise exception 'second session opening';end if;
+ begin perform public.aw_finance_command(gen_random_uuid(),'close',jsonb_build_object('truck_mode_location_id',a,'location_id',a,'cash_session_id',session_a,'expected_millimes',0,'declared_millimes',0));raise exception 'stale closure accepted';exception when serialization_failure then null;end;
+ begin perform public.aw_truck_fund_command(gen_random_uuid(),'approve',jsonb_build_object('location_id',a,'fund_id',refusal));raise exception 'closed session approval accepted';exception when invalid_parameter_value then null;end;
+ perform public.aw_truck_fund_command(direct2,'direct',jsonb_build_object('location_id',a,'cash_session_id',session_a2,'amount_millimes',25000,'note','QA session 2'));
+ if (public.aw_truck_fund_overview(a)->>'funded_session_millimes')::bigint<>25000 or (public.aw_truck_fund_overview(a)->>'funded_today_millimes')::bigint<>125000 then raise exception 'session vs daily funding';end if;
+ perform public.aw_finance_command(closure2,'close',jsonb_build_object('truck_mode_location_id',a,'location_id',a,'cash_session_id',session_a2,'expected_millimes',25000,'declared_millimes',25000));
+
  perform public.aw_finance_command(gen_random_uuid(),'review_expense',jsonb_build_object('expense_id',expense,'decision','approve'));
  perform public.aw_finance_command(gen_random_uuid(),'review_close',jsonb_build_object('closure_id',closure,'actual_millimes',60000));
+ perform public.aw_finance_command(gen_random_uuid(),'review_close',jsonb_build_object('closure_id',closure2,'actual_millimes',25000));
+ j:=public.aw_finance_overview();
+ if not exists(select 1 from jsonb_array_elements(j->'closures') x where x->>'id'=closure::text and (x->'snapshot'->>'funds_millimes')::bigint=100000 and (x->'snapshot'->>'expenses_millimes')::bigint=40000) then raise exception 'session one snapshot';end if;
+ if not exists(select 1 from jsonb_array_elements(j->'closures') x where x->>'id'=closure2::text and (x->'snapshot'->>'funds_millimes')::bigint=25000 and (x->'snapshot'->>'expenses_millimes')::bigint=0) then raise exception 'session two snapshot';end if;
  j:=public.aw_truck_fund_overview(null);
  if (j->>'central_available_millimes')::bigint<>base-90000 then raise exception 'end of day return incorrect';end if;
  if not exists(select 1 from jsonb_array_elements(j->'requests') x where x->>'id'=refusal::text and x->>'status'='rejected') then raise exception 'rejected state missing';end if;
@@ -73,8 +97,8 @@ end $$;
 reset role;
 do $$
 begin
- if (select count(*) from aw_private.cash_movements where kind in ('truck_fund_out','truck_fund_in') and actor_id='5f000000-0000-4000-8000-000000000001')<>4 or (select sum(amount_millimes) from aw_private.cash_movements where kind in ('truck_fund_out','truck_fund_in') and actor_id='5f000000-0000-4000-8000-000000000001')<>0 then raise exception 'transfer not balanced';end if;
+ if (select count(*) from aw_private.cash_movements where kind in ('truck_fund_out','truck_fund_in') and actor_id='5f000000-0000-4000-8000-000000000001')<>6 or (select sum(amount_millimes) from aw_private.cash_movements where kind in ('truck_fund_out','truck_fund_in') and actor_id='5f000000-0000-4000-8000-000000000001')<>0 then raise exception 'transfer not balanced';end if;
  if has_function_privilege('anon','public.aw_truck_fund_command(uuid,text,jsonb)','EXECUTE') or has_table_privilege('authenticated','aw_private.truck_funds','INSERT') then raise exception 'fund grants';end if;
 end $$;
 rollback;
-select 'PASS: fund request, authorization, isolation, balance, retry, fuel, handover, rejection and rollback' as result;
+select 'PASS: two same-day sessions, authorization, independent snapshots, funding, fuel, handovers, replay, cancellation and rollback' as result;
